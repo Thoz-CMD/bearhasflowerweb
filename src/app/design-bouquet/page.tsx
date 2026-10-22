@@ -1,14 +1,18 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+
 const LINE_URL = 'https://line.me/R/ti/p/@145dmmit';
 
 export default function DesignBouquetPage() {
+  const router = useRouter();
   const handleBack = () => {
     if (window.history.length > 1) {
-      window.history.back();
+      router.back();
       return;
     }
-    window.location.href = '/';
+    router.push('/');
   };
 
   return (
@@ -101,7 +105,7 @@ export default function DesignBouquetPage() {
           justify-content: center;
           min-height: 44px;
           padding: 10px 18px;
-          border-radius: 999px;
+          border-radius: 12px;
           background: rgba(255, 255, 255, .92);
           color: #9b3f5b;
           font-size: .88rem;
@@ -132,9 +136,9 @@ export default function DesignBouquetPage() {
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <a href="/" className="nav-logo" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>
+          <Link href="/" className="nav-logo" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>
             &quot;Bear has flower&quot;
-          </a>
+          </Link>
         </div>
       </nav>
 

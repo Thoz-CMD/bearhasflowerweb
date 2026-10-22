@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 export default function AboutPage() {
   const router = useRouter();
@@ -19,13 +20,13 @@ export default function AboutPage() {
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <a
+          <Link
             href="/"
             className="nav-logo"
             style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}
           >
             About Us
-          </a>
+          </Link>
         </div>
       </nav>
 
@@ -48,7 +49,7 @@ export default function AboutPage() {
               </div>
               <div>
                 <p className="about-label">สไตล์</p>
-                <p className="about-value">Glitter roses · Velvet wire</p>
+                <p className="about-value">Glitter roses · Velvet wire · Artificial flowers · Money bouquet</p>
               </div>
             </div>
           </div>
@@ -59,7 +60,7 @@ export default function AboutPage() {
               onClick={() => setIsSwapped((prev) => !prev)}
               role="button"
               tabIndex={0}
-              style={{ cursor: isSwapped ? 'pointer' : 'default' }}
+              style={{ cursor: 'pointer' }}
             >
               <img
                 src="/images/ภาพ about 1.jpg"
@@ -73,7 +74,7 @@ export default function AboutPage() {
               onClick={() => setIsSwapped((prev) => !prev)}
               role="button"
               tabIndex={0}
-              style={{ cursor: !isSwapped ? 'pointer' : 'default' }}
+              style={{ cursor: 'pointer' }}
             >
               <img
                 src="/images/ภาพ about 2.jpg"
@@ -129,25 +130,104 @@ export default function AboutPage() {
           </div>
         </div>
 
+        {/* Collections Section */}
+        <div className="about-collections">
+          <div className="section-header-center">
+            <p className="about-kicker">SIGNATURE COLLECTIONS</p>
+            <h2>คอลเลกชันดอกไม้ของเรา</h2>
+            <p className="section-desc">
+              ทุกชิ้นงานผ่านการคัดสรรวัสดุอย่างประณีต เพื่อมอบความทรงจำที่ไม่มีวันเหี่ยวเฉา
+            </p>
+          </div>
+
+          <div className="collections-grid">
+            {/* 1. Glitter Rose */}
+            <div className="collection-item">
+              <div className="collection-img-wrap">
+                <img src="/images/กุหลาบกลิดเตอร์.jpg" alt="ช่อดอกกุหลาบกลิตเตอร์" />
+                <span className="collection-tag">Glitter Rose</span>
+              </div>
+              <div className="collection-body">
+                <h3>ช่อดอกกุหลาบกลิตเตอร์</h3>
+                <p>
+                  ดอกกุหลาบเคลือบกลิตเตอร์ประกายระยิบระยับ สวยหรู โดดเด่น คงทนถาวร เป็นตัวแทนความรักและความประทับใจที่ไม่มีวันจางหาย
+                </p>
+              </div>
+            </div>
+
+            {/* 2. Velvet Wire */}
+            <div className="collection-item">
+              <div className="collection-img-wrap">
+                <img src="/images/ดอกไม้ลวดกำมะหยี่.jpg" alt="ดอกไม้ลวดกำมะหยี่" />
+                <span className="collection-tag">Velvet Wire</span>
+              </div>
+              <div className="collection-body">
+                <h3>ดอกไม้ลวดกำมะหยี่</h3>
+                <p>
+                  งานฝีมือดัดและถักทอจากลวดกำมะหยี่ขนนุ่มฟู น่ารัก สดใส มีเอกลักษณ์เฉพาะตัว สร้างสรรค์ได้หลากหลายรูปแบบเพื่อเป็นของขวัญแสนอบอุ่น
+                </p>
+              </div>
+            </div>
+
+            {/* 3. Artificial Flowers */}
+            <div className="collection-item">
+              <div className="collection-img-wrap">
+                <img src="/images/ดอกไม้ประดิษฐ์.webp" alt="ช่อดอกไม้ประดิษฐ์" />
+                <span className="collection-tag">Artificial Flowers</span>
+              </div>
+              <div className="collection-body">
+                <h3>ดอกไม้ประดิษฐ์</h3>
+                <p>
+                  ดอกไม้ประดิษฐ์เสมือนจริงเกรดพรีเมียม ให้สัมผัสและความงามที่เป็นธรรมชาติ สวยงามอ่อนหวาน ไร้กังวลเรื่องการเหี่ยวเฉา และเก็บรักษาได้ยาวนาน
+                </p>
+              </div>
+            </div>
+
+            {/* 4. Money Bouquet */}
+            <div className="collection-item">
+              <div className="collection-img-wrap">
+                <img src="/images/ดอกไม้ธนบัตร.jpg" alt="ช่อดอกไม้ธนบัตร" />
+                <span className="collection-tag">Money Bouquet</span>
+              </div>
+              <div className="collection-body">
+                <h3>ช่อดอกไม้ธนบัตร</h3>
+                <p>
+                  ช่อดอกไม้พับและประดับด้วยธนบัตรจริงอย่างประณีตวิจิตรบรรจง ผสานการตกแต่งสไตล์ลักชัวรี เหมาะอย่างยิ่งสำหรับวันรับปริญญา วันเกิด หรือฉลองความสำเร็จ
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="about-gallery">
           <div className="gallery-text">
             <p className="about-kicker">OUR SERVICES</p>
             <h2>บริการที่เราตั้งใจทำ</h2>
             <ul>
-              <li>ช่อดอกกุหลาบกลิตเตอร์</li>
-              <li>ดอกไม้ลวดกำมะหยี่</li>
-              <li>รับจัดช่อตาม reference</li>
+              <li>ช่อดอกกุหลาบกลิตเตอร์ (Glitter Rose)</li>
+              <li>ดอกไม้ลวดกำมะหยี่ (Velvet Wire)</li>
+              <li>ดอกไม้ประดิษฐ์พรีเมียม (Artificial Flowers)</li>
+              <li>ช่อดอกไม้ธนบัตร (Money Bouquet)</li>
+              <li>รับจัดช่อตาม Reference พิเศษ</li>
               <li>บริการจัดส่งภายในพื้นที่กำแพงแสน</li>
             </ul>
           </div>
           <div className="gallery-grid">
             <div className="gallery-card">
-              <img src="/images/กุหลาบกลิดเตอร์.jpg" alt="ตัวอย่างช่อดอกไม้" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src="/images/กุหลาบกลิดเตอร์.jpg" alt="ช่อดอกกุหลาบกลิตเตอร์" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               <span>Rose Glitter</span>
             </div>
             <div className="gallery-card">
-              <img src="/images/ดอกไม้ลวดกำมะหยี่.jpg" alt="ตัวอย่างงานแฮนด์เมด" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img src="/images/ดอกไม้ลวดกำมะหยี่.jpg" alt="ดอกไม้ลวดกำมะหยี่" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               <span>Velvet Wire</span>
+            </div>
+            <div className="gallery-card">
+              <img src="/images/ดอกไม้ประดิษฐ์.webp" alt="ดอกไม้ประดิษฐ์" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <span>Artificial Flowers</span>
+            </div>
+            <div className="gallery-card">
+              <img src="/images/ดอกไม้ธนบัตร.jpg" alt="ช่อดอกไม้ธนบัตร" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              <span>Money Bouquet</span>
             </div>
           </div>
         </div>
@@ -402,6 +482,111 @@ export default function AboutPage() {
           font-size: 0.9rem;
         }
 
+        /* ===== Collections Showcase ===== */
+        .about-collections {
+          background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(219, 138, 158, 0.08));
+          border-radius: 32px;
+          padding: clamp(24px, 4vw, 40px);
+          border: 1px solid rgba(219, 138, 158, 0.2);
+          box-shadow: 0 16px 40px rgba(80, 50, 57, 0.08);
+        }
+
+        .section-header-center {
+          text-align: center;
+          max-width: 650px;
+          margin: 0 auto 36px;
+        }
+
+        .section-header-center h2 {
+          font-family: 'Cormorant Garamond', 'Noto Sans Thai', serif;
+          font-size: clamp(1.8rem, 3.5vw, 2.6rem);
+          color: var(--deep-brown);
+          margin: 8px 0 12px;
+          font-weight: 500;
+        }
+
+        .section-desc {
+          color: var(--text-muted);
+          font-size: 0.95rem;
+          line-height: 1.7;
+        }
+
+        .collections-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          gap: 24px;
+        }
+
+        .collection-item {
+          background: #ffffff;
+          border-radius: 24px;
+          overflow: hidden;
+          border: 1px solid rgba(219, 138, 158, 0.16);
+          box-shadow: 0 8px 24px rgba(80, 50, 57, 0.06);
+          transition: transform 0.3s ease, box-shadow 0.3s ease;
+          display: flex;
+          flex-direction: column;
+        }
+
+        .collection-item:hover {
+          transform: translateY(-6px);
+          box-shadow: 0 16px 36px rgba(219, 138, 158, 0.2);
+        }
+
+        .collection-img-wrap {
+          position: relative;
+          width: 100%;
+          aspect-ratio: 4 / 3;
+          overflow: hidden;
+          background: #fdfafb;
+        }
+
+        .collection-img-wrap img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          transition: transform 0.5s ease;
+        }
+
+        .collection-item:hover .collection-img-wrap img {
+          transform: scale(1.05);
+        }
+
+        .collection-tag {
+          position: absolute;
+          top: 12px;
+          right: 12px;
+          background: rgba(255, 255, 255, 0.9);
+          backdrop-filter: blur(8px);
+          padding: 5px 12px;
+          border-radius: 999px;
+          font-size: 0.72rem;
+          font-weight: 700;
+          color: var(--rose-gold);
+          box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+        }
+
+        .collection-body {
+          padding: 20px;
+          display: flex;
+          flex-direction: column;
+          flex: 1;
+        }
+
+        .collection-body h3 {
+          font-size: 1.15rem;
+          font-weight: 700;
+          color: var(--deep-brown);
+          margin-bottom: 8px;
+        }
+
+        .collection-body p {
+          font-size: 0.88rem;
+          color: var(--text-muted);
+          line-height: 1.65;
+          margin: 0;
+        }
+
         .about-gallery {
           display: grid;
           grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -472,17 +657,77 @@ export default function AboutPage() {
           .about-hero-photos {
             min-height: 380px !important;
           }
-          .photo-card.secondary {
-            transform: translate(25%, 15%) rotate(3deg) !important;
-          }
+          .photo-card.secondary:not(.is-primary),
           .photo-card.primary.is-secondary {
             transform: translate(25%, 15%) rotate(3deg) !important;
+            width: min(280px, 58vw) !important;
+            aspect-ratio: 3 / 4 !important;
+            z-index: 1 !important;
+            opacity: 0.9 !important;
+          }
+          .photo-card.secondary.is-primary,
+          .photo-card.primary:not(.is-secondary) {
+            transform: rotate(-2deg) !important;
+            width: min(320px, 70vw) !important;
+            aspect-ratio: 4 / 5 !important;
+            z-index: 2 !important;
+            opacity: 1 !important;
+            box-shadow: 0 22px 44px rgba(80, 50, 57, 0.24) !important;
+          }
+          .about-collections {
+            padding: 20px 14px !important;
+            border-radius: 24px !important;
+          }
+          .collections-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 12px !important;
+          }
+          .collection-item {
+            border-radius: 18px !important;
+          }
+          .collection-body {
+            padding: 12px 10px !important;
+          }
+          .collection-body h3 {
+            font-size: 0.95rem !important;
+            margin-bottom: 4px !important;
+            line-height: 1.3 !important;
+          }
+          .collection-body p {
+            font-size: 0.78rem !important;
+            line-height: 1.5 !important;
+          }
+          .collection-tag {
+            top: 8px !important;
+            right: 8px !important;
+            padding: 3px 8px !important;
+            font-size: 0.65rem !important;
+          }
+          .about-gallery {
+            padding: 20px 14px !important;
+            border-radius: 24px !important;
+          }
+          .gallery-grid {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 12px !important;
+          }
+          .gallery-card {
+            border-radius: 16px !important;
+            aspect-ratio: 1 / 1 !important;
+          }
+          .gallery-card span {
+            bottom: 8px !important;
+            left: 8px !important;
+            padding: 4px 10px !important;
+            font-size: 0.7rem !important;
           }
         }
 
         @media (max-width: 576px) {
+          .collections-grid,
           .gallery-grid {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 10px !important;
           }
         }
       `}</style>

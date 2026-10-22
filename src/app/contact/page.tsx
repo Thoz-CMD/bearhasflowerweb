@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 
 export default function ContactPage() {
   const router = useRouter();
@@ -14,7 +15,7 @@ export default function ContactPage() {
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <a href="/" className="nav-logo" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>Contact Us</a>
+          <Link href="/" className="nav-logo" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>Contact Us</Link>
         </div>
       </nav>
 

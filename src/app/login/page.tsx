@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { auth, db } from '@/lib/firebase';
 import { checkIsAdmin } from '@/lib/admin';
 import {
@@ -12,6 +13,7 @@ import {
 import { doc, setDoc } from 'firebase/firestore';
 
 export default function LoginPage() {
+  const router = useRouter();
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [inAppWarning, setInAppWarning] = useState(false);
@@ -29,7 +31,7 @@ export default function LoginPage() {
     // Check if already logged in
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user && !sessionStorage.getItem('signing_in')) {
-        window.location.href = '/';
+        router.push('/');
       }
     });
 
@@ -69,7 +71,7 @@ export default function LoginPage() {
 
       sessionStorage.removeItem('signing_in');
       // Redirect to home after successful sign-in
-      window.location.href = '/';
+      router.push('/');
     } catch (err: any) {
       console.error('Google sign-in error', err);
       setError('การล็อกอินด้วย Google ล้มเหลว โปรดลองอีกครั้ง');
@@ -263,7 +265,7 @@ export default function LoginPage() {
           {loading ? 'กำลังประมวลผล...' : 'เข้าสู่ระบบด้วย Google'}
         </button>
 
-        <button type="button" className="btn-back-home" onClick={() => window.location.href = '/'}>
+        <button type="button" className="btn-back-home" onClick={() => window.history.length > 1 ? router.back() : router.push('/')}>
           กลับหน้าหลัก
         </button>
       </div>

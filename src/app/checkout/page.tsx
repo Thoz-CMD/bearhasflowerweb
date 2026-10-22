@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { db, auth } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, doc, runTransaction, getDocs, query, where, updateDoc, increment } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -33,6 +34,7 @@ const ROSE_SHAPES_MAP: Record<string, string> = {
 };
 
 export default function CheckoutPage() {
+  const router = useRouter();
   const { isClosed: isStoreClosedNow, toast: storeClosedToast } = useStoreHours();
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
@@ -57,6 +59,7 @@ export default function CheckoutPage() {
   const [slipFile, setSlipFile] = useState<File | null>(null);
   const [slipPreview, setSlipPreview] = useState<string | null>(null);
   const [uploadingSlip, setUploadingSlip] = useState(false);
+  const hasAutoAppliedRef = useRef(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -124,14 +127,39 @@ export default function CheckoutPage() {
   }, [userId]);
 
   useEffect(() => {
-    if (!checkingDiscounts && userId && originalTotal > 0 && availableDiscounts.length > 0) {
-      const autoApply = localStorage.getItem('auto_apply_discount');
-      if (autoApply && appliedDiscountCode !== autoApply && availableDiscounts.some(d => d.code?.toUpperCase() === autoApply.toUpperCase())) {
-        handleToggleDiscount(autoApply);
-        localStorage.removeItem('auto_apply_discount');
+    if (hasAutoAppliedRef.current) return;
+    if (!checkingDiscounts && userId && userId !== 'guest' && originalTotal > 0 && availableDiscounts.length > 0) {
+      // Find eligible coupons that meet the minSpend threshold
+      const eligible = availableDiscounts.filter((d) => !d.minSpend || originalTotal >= d.minSpend);
+
+      if (eligible.length > 0) {
+        hasAutoAppliedRef.current = true;
+        const autoApply = localStorage.getItem('auto_apply_discount');
+        if (autoApply) {
+          localStorage.removeItem('auto_apply_discount');
+        }
+
+        let targetCoupon = autoApply
+          ? eligible.find((d) => d.code?.toUpperCase() === autoApply.toUpperCase())
+          : null;
+
+        if (!targetCoupon) {
+          // Select coupon providing the maximum discount
+          targetCoupon = eligible.reduce((best, curr) => {
+            const getVal = (c: any) =>
+              c.discountType === 'percent'
+                ? Math.floor(originalTotal * (c.discountValue / 100))
+                : Math.min(c.discountValue, originalTotal);
+            return getVal(curr) > getVal(best) ? curr : best;
+          }, eligible[0]);
+        }
+
+        if (targetCoupon && targetCoupon.code) {
+          handleToggleDiscount(targetCoupon.code);
+        }
       }
     }
-  }, [checkingDiscounts, userId, originalTotal, availableDiscounts, appliedDiscountCode]);
+  }, [checkingDiscounts, userId, originalTotal, availableDiscounts]);
 
   useEffect(() => {
     setIsClient(true);
@@ -139,7 +167,7 @@ export default function CheckoutPage() {
     if (savedCart) {
       const items = JSON.parse(savedCart);
       if (items.length === 0) {
-        window.location.href = '/cart';
+        router.push('/cart');
         return;
       }
       setCartItems(items);
@@ -156,7 +184,7 @@ export default function CheckoutPage() {
       const qrPayload = generatePayload(PROMPTPAY_ID, { amount: initialAmount });
       setPayload(qrPayload);
     } else {
-      window.location.href = '/cart';
+      router.push('/cart');
     }
   }, []);
 
@@ -1089,7 +1117,7 @@ export default function CheckoutPage() {
 
       <nav className="checkout-nav">
         <div className="navbar-inner">
-          <button className="back-btn-circle" onClick={() => window.location.href = '/cart'}>
+          <button className="back-btn-circle" onClick={() => window.history.length > 1 ? router.back() : router.push('/cart')}>
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M15 18l-6-6 6-6" />
             </svg>
@@ -1180,9 +1208,12 @@ export default function CheckoutPage() {
             </div>
           ) : (
             <>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px', gap: '4px' }}>
-                <span style={{ color: '#113566', fontWeight: 900, fontStyle: 'italic', fontSize: '1.4rem', fontFamily: 'Arial, sans-serif' }}>Prompt</span>
-                <span style={{ color: '#f47b20', fontWeight: 900, fontStyle: 'italic', fontSize: '1.4rem', fontFamily: 'Arial, sans-serif' }}>Pay</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
+                <img
+                  src="/images/prompt-pay-logo-1024x342.jpg"
+                  alt="PromptPay"
+                  style={{ width: '200px', height: 'auto', objectFit: 'contain', borderRadius: '4px' }}
+                />
               </div>
 
               <div className="qr-container">
@@ -1295,17 +1326,7 @@ export default function CheckoutPage() {
                   <span style={{ fontWeight: 600, color: '#5c4738', fontSize: '0.95rem', flex: 1 }}>{item.name}</span>
                   <span style={{ color: '#db8a9e', fontWeight: 700, whiteSpace: 'nowrap' }}>{(item.price * (item.qty || 1)).toLocaleString()} ฿</span>
                 </div>
-                {isGlitterRose && cfg && (
-                  <div style={{ marginTop: '6px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    {(cfg.selectedQty || 0) > 0 && (
-                      <span style={{ fontSize: '0.8rem', color: '#a08a8e' }}>🌹 จำนวน: {cfg.selectedQty} ดอก</span>
-                    )}
-                    {colors && <span style={{ fontSize: '0.8rem', color: '#a08a8e' }}>🎨 สี: {colors}</span>}
-                    {layers && <span style={{ fontSize: '0.8rem', color: '#a08a8e' }}>🌿 รองช่อ: {layers}</span>}
-                    {paper && <span style={{ fontSize: '0.8rem', color: '#a08a8e' }}>📄 กระดาษห่อ: {paper}</span>}
-                    {shape && <span style={{ fontSize: '0.8rem', color: '#a08a8e' }}>📦 รูปทรง: {shape}</span>}
-                  </div>
-                )}
+                {/* Configuration details hidden */}
               </div>
             );
           })}
@@ -1403,7 +1424,7 @@ export default function CheckoutPage() {
               {isThaiChuayThaiPlus ? 'รอแอดมินตรวจสอบการชำระผ่านไทยช่วยไทยพลัส+' : paymentOption === 'full' ? 'รอแอดมินตรวจสอบยอดเงิน' : 'รอแอดมินตรวจสอบยอดมัดจำ'}<br />
               เมื่อยืนยันแล้วจะเริ่มจัดช่อดอกไม้ให้ทันที
             </p>
-            <button className="modal-btn" onClick={() => window.location.href = '/cart?tab=history'}>
+            <button className="modal-btn" onClick={() => router.push('/cart?tab=history')}>
               ดูประวัติการสั่งซื้อ
             </button>
           </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { auth } from '@/lib/firebase';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
@@ -28,50 +29,152 @@ const DELIVERY_FILTER_OPTIONS = [
 ] as const;
 
 const DELIVERY_FILTER_KEYS = DELIVERY_FILTER_OPTIONS.map((option) => option.key);
-const DELIVERY_FILTER_HTML = DELIVERY_FILTER_OPTIONS.map((option, index) => `
-            <button type="button" class="delivery-filter-option" data-filter-type="${option.key}" onclick="setCombinedFilter('${option.key}')">
-              <span class="delivery-filter-option-label">ตัวเลือก ${index + 1}</span>
-              <span class="delivery-filter-option-text">${option.label}</span>
-            </button>`).join('');
+const DELIVERY_FILTER_HTML = DELIVERY_FILTER_OPTIONS.map((option) => `
+            <label class="delivery-filter-checkbox-wrapper">
+              <input type="checkbox" class="delivery-filter-checkbox-input" data-filter-type="${option.key}" onchange="toggleDeliveryFilter('${option.key}', this.checked)" />
+              <span class="delivery-filter-checkbox-custom"></span>
+              <span class="delivery-filter-checkbox-label">${option.label}</span>
+            </label>`).join('');
+
+// Module-level product cache: survives client-side navigation (component unmount/remount)
+let _cachedProductsSignature = '';
+let _cachedProductsList: any[] | null = null;
+
+function updateUserAuthDOM(u: User | null, admin: boolean) {
+  if (typeof window === 'undefined') return;
+  (window as any).__currentUser = u;
+  (window as any).__isAdmin = admin;
+
+  const profileDropdown = document.getElementById('profile-dropdown');
+  if (profileDropdown) {
+    if (u) {
+      const emailOrName = (u.email ? u.email.split('@')[0] : '') || u.displayName || u.phoneNumber || 'User';
+      const safeName = emailOrName.replace(/[<>&"]/g, '');
+      profileDropdown.innerHTML = `
+        <div class="profile-dropdown-header">
+          <span class="user-id-label">ผู้ใช้งาน</span>
+          <span class="user-id-val">${safeName}</span>
+        </div>
+        <div class="profile-dropdown-divider"></div>
+        ${admin ? `
+          <a href="/admin" class="profile-dropdown-item admin-link">
+            <svg viewBox="0 0 24 24" fill="currentColor" style="width: 16px; height: 16px;">
+              <path d="M19.9 12.66a1 1 0 0 1 0-1.32l1.28-1.44a1 1 0 0 0 .12-1.17l-2-3.46a1 1 0 0 0-1.07-.48l-1.88.38a1 1 0 0 1-1.15-.66l-.61-1.83a1 1 0 0 0-.95-.68h-4a1 1 0 0 0-1 .68l-.56 1.83a1 1 0 0 1-1.15.66L5 4.79a1 1 0 0 0-1 .48L2 8.73a1 1 0 0 0 .1 1.17l1.27 1.44a1 1 0 0 1 0 1.32L2.1 14.1a1 1 0 0 0-.1 1.17l2 3.46a1 1 0 0 0 1.07.48l1.88-.38a1 1 0 0 1 1.15.66l.61 1.83a1 1 0 0 0 1 .68h4a1 1 0 0 0 .95-.68l.61-1.83a1 1 0 0 1 1.15-.66l1.88.38a1 1 0 0 0 1.07-.48l2-3.46a1 1 0 0 0-.12-1.17ZM18.41 14l.8.9l-1.28 2.22l-1.18-.24a3 3 0 0 0-3.45 2L12.92 20h-2.56L10 18.86a3 3 0 0 0-3.45-2l-1.18.24l-1.3-2.21l.8-.9a3 3 0 0 0 0-4l-.8-.9l1.28-2.2l1.18.24a3 3 0 0 0 3.45-2L10.36 4h2.56l.38 1.14a3 3 0 0 0 3.45 2l1.18-.24l1.28 2.22l-.8.9a3 3 0 0 0 0 3.98m-6.77-6a4 4 0 1 0 4 4a4 4 0 0 0-4-4m0 6a2 2 0 1 1 2-2a2 2 0 0 1-2 2"></path>
+            </svg>
+            <span>ระบบหลังบ้าน</span>
+          </a>
+        ` : ''}
+        <button class="profile-dropdown-item logout-btn" onclick="handleLogout()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          <span>ออกจากระบบ</span>
+        </button>
+      `;
+    } else {
+      profileDropdown.innerHTML = `
+        <div class="profile-dropdown-header no-border">
+          <span class="welcome-text">ยินดีต้อนรับ</span>
+        </div>
+        <a href="/login" class="profile-dropdown-item login-link">
+          <span>เข้าสู่ระบบ / สมัครสมาชิก</span>
+        </a>
+      `;
+    }
+  }
+
+  const drawerUserInfo = document.getElementById('drawer-user-info');
+  if (drawerUserInfo) {
+    if (u) {
+      const emailOrName = (u.email ? u.email.split('@')[0] : '') || u.displayName || u.phoneNumber || 'User';
+      const safeName = emailOrName.replace(/[<>&"]/g, '');
+      drawerUserInfo.innerHTML = `
+        <div style="padding: 10px 10px; margin-bottom: 10px; font-size: 1rem; color: #a08a8e; border-bottom: 1px solid #fdf5f6; text-align: left;">
+          ID: <span style="color: #db8a9e; font-weight: 600;">${safeName}</span>
+        </div>
+      `;
+    } else {
+      drawerUserInfo.innerHTML = '';
+    }
+  }
+
+  const drawerAdminLink = document.getElementById('drawer-admin-link');
+  if (drawerAdminLink) {
+    if (admin) {
+      drawerAdminLink.innerHTML = `
+        <a href="/admin" class="drawer-link" style="color: var(--rose-gold); font-weight: 600; border-bottom: 1px dashed #fdf5f6; margin-bottom: 10px; padding-bottom: 12px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="9" y1="3" x2="9" y2="21"></line>
+          </svg>
+          ระบบหลังบ้าน (Admin)
+        </a>
+      `;
+    } else {
+      drawerAdminLink.innerHTML = '';
+    }
+  }
+
+  const drawerAuthBtnWrap = document.getElementById('drawer-auth-btn-wrap');
+  if (drawerAuthBtnWrap) {
+    if (u) {
+      drawerAuthBtnWrap.innerHTML = `
+        <button onclick="handleLogout()" class="drawer-logout-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          ออกจากระบบ
+        </button>
+      `;
+    } else {
+      drawerAuthBtnWrap.innerHTML = `
+        <a href="/login" class="drawer-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+          เข้าสู่ระบบ / สมัครสมาชิก
+        </a>
+      `;
+    }
+  }
+}
 
 export default function ClientPage({ initialProductHtml }: { initialProductHtml?: string }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [showWelcomePopup, setShowWelcomePopup] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      (window as any).__appRouter = router;
       const shouldShow = sessionStorage.getItem('show_welcome_popup') === 'true';
       if (shouldShow) {
-        setShowWelcomePopup(true);
         sessionStorage.removeItem('show_welcome_popup');
+        const popup = document.getElementById('welcome-popup-overlay');
+        if (popup) popup.style.display = 'flex';
       }
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
-    // Check if we've already authenticated in this session to speed up repeat visits
-    const alreadyChecked = typeof window !== 'undefined' && sessionStorage.getItem('auth_checked');
+    const syncAuth = async (u: User | null) => {
+      let admin = false;
+      if (u) {
+        admin = await checkIsAdmin(u.uid, u.displayName, u.email);
+      }
+      updateUserAuthDOM(u, admin);
+    };
 
-    if (alreadyChecked && auth.currentUser) {
-      setUser(auth.currentUser);
-      setLoading(false);
-      checkIsAdmin(auth.currentUser.uid, auth.currentUser.displayName, auth.currentUser.email).then(res => setIsAdmin(res));
+    if (auth.currentUser) {
+      syncAuth(auth.currentUser);
     }
 
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
-      if (u) {
-        const res = await checkIsAdmin(u.uid, u.displayName, u.email);
-        setIsAdmin(res);
-      } else {
-        setIsAdmin(false);
-      }
-      setLoading(false);
-      if (typeof window !== 'undefined') {
-        sessionStorage.setItem('auth_checked', 'true');
-      }
+      await syncAuth(u);
     });
     return () => unsubscribe();
   }, []);
@@ -205,7 +308,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
 
     if (typeof window !== 'undefined') {
       (window as any).adminEditProduct = function (productId: string) {
-        if (!isAdmin) return;
+        if (!(window as any).__isAdmin) return;
         const cache = (window as any).__adminProductCache || {};
         const product = cache[productId];
         if (!product) {
@@ -218,7 +321,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
       };
 
       (window as any).adminDeleteProduct = async function (productId: string, buttonEl: any) {
-        if (!isAdmin) return;
+        if (!(window as any).__isAdmin) return;
         const confirmed = await (window as any).showBeautifulConfirm('ต้องการลบสินค้านี้หรือไม่?', 'ยืนยันการลบ');
         if (!confirmed) return;
 
@@ -250,6 +353,8 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
     const initApp = () => {
       let PRODUCT_PRICE_MIN = 0;
       let PRODUCT_PRICE_MAX = 2000;
+      const PRODUCTS_PER_PAGE = 12;
+
       const productState = (window as any).__homeProductsState || {
         allProducts: [],
         filters: {
@@ -257,16 +362,20 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
           minPrice: PRODUCT_PRICE_MIN,
           maxPrice: PRODUCT_PRICE_MAX,
           shipping: [] as string[],
-          sort: 'latest',
+          colorTones: [] as string[],
+          sort: 'likes',
         },
         ui: {
           filterOpen: false
-        }
+        },
+        currentPage: 1,
+        filteredTotal: 0,
       };
       (window as any).__homeProductsState = productState;
       if (!productState.ui) {
         productState.ui = { filterOpen: false };
       }
+      if (!productState.currentPage) productState.currentPage = 1;
 
       const SHIPPING_FILTER_KEYS = ['ready', ...DELIVERY_FILTER_KEYS];
 
@@ -434,9 +543,17 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
           maxRange.value = String(productState.filters.maxPrice);
         }
 
-        document.querySelectorAll('[data-filter-type]').forEach((button: any) => {
-          const isActive = isFilterActive(button.dataset.filterType);
-          button.classList.toggle('active', isActive);
+        document.querySelectorAll('[data-filter-type]').forEach((element: any) => {
+          const isActive = isFilterActive(element.dataset.filterType);
+          
+          // Handle checkbox inputs
+          if (element.tagName === 'INPUT' && element.type === 'checkbox') {
+            element.checked = isActive;
+          } 
+          // Handle button elements (for backward compatibility)
+          else {
+            element.classList.toggle('active', isActive);
+          }
         });
 
         if (resultCount) {
@@ -463,13 +580,28 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
             velvet: 'ดอกไม้ลวดกำมะหยี่',
             artificial: 'ดอกไม้ประดิษฐ์'
           };
-          const sortLabel = productState.filters.sort === 'likes' ? 'เรียงตามยอดถูกใจ' : 'เรียงตามสินค้าล่าสุด';
+          const sortMap: Record<string, string> = {
+            likes: 'ยอดนิยม',
+            ready: 'ช่อพร้อมส่ง',
+            latest: 'ล่าสุด'
+          };
+          const sortLabel = `เรียงตาม${sortMap[productState.filters.sort] || 'ยอดนิยม'}`;
           const selectedShipping = productState.filters.shipping as string[];
           const shippingLabel = selectedShipping.length === 0
             ? 'ทุกสถานะ'
             : selectedShipping.map((key) => shippingMap[key] || key).join(', ');
           const summaryText = `${typeMap[productState.filters.type] || 'สินค้าทั้งหมด'} • ${formatPriceLabel(productState.filters.minPrice)} - ${formatPriceLabel(productState.filters.maxPrice)} • ${shippingLabel} • ${sortLabel}`;
           activeFilterText.textContent = summaryText;
+
+          const sortMap2: Record<string, string> = { likes: 'ยอดนิยม', ready: 'ช่อพร้อมส่ง', latest: 'ล่าสุด' };
+          const currentSort = productState.filters.sort || 'likes';
+          const labelEl = document.getElementById('product-sort-label');
+          if (labelEl) labelEl.textContent = sortMap2[currentSort] || 'ยอดนิยม';
+          document.querySelectorAll('.product-sort-option').forEach((opt: any) => {
+            const isActive = opt.getAttribute('data-sort-value') === currentSort;
+            opt.classList.toggle('active', isActive);
+            opt.setAttribute('aria-selected', String(isActive));
+          });
 
           if (toggleButton) {
             const activeCount = getActiveFilterCount();
@@ -499,6 +631,48 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         productState.ui.filterOpen = nextState;
         syncProductFilterUI(productState.allProducts.length || 0);
       };
+
+      // ===== Custom Sort Dropdown =====
+      (window as any).toggleSortDropdown = function () {
+        const box = document.getElementById('product-sort-box');
+        const trigger = document.getElementById('product-sort-trigger');
+        const dropdown = document.getElementById('product-sort-dropdown');
+        if (!box || !dropdown || !trigger) return;
+        const isOpen = box.classList.contains('open');
+        if (isOpen) {
+          box.classList.remove('open');
+          trigger.setAttribute('aria-expanded', 'false');
+        } else {
+          box.classList.add('open');
+          trigger.setAttribute('aria-expanded', 'true');
+        }
+      };
+
+      (window as any).selectSortOption = function (value: string, label: string, el: HTMLElement) {
+        const labelEl = document.getElementById('product-sort-label');
+        if (labelEl) labelEl.textContent = label;
+        document.querySelectorAll('.product-sort-option').forEach((opt: any) => {
+          opt.classList.remove('active');
+          opt.setAttribute('aria-selected', 'false');
+        });
+        el.classList.add('active');
+        el.setAttribute('aria-selected', 'true');
+        const box = document.getElementById('product-sort-box');
+        const trigger = document.getElementById('product-sort-trigger');
+        if (box) box.classList.remove('open');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        (window as any).setProductSort(value);
+      };
+
+      document.addEventListener('click', (e: Event) => {
+        const box = document.getElementById('product-sort-box');
+        if (box && !box.contains(e.target as Node)) {
+          box.classList.remove('open');
+          const trigger = document.getElementById('product-sort-trigger');
+          if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+
 
       // ===== Slideshow =====
       let currentSlide = 0;
@@ -582,6 +756,67 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         } catch (e) { }
       };
 
+      const setupRowReveal = (container: HTMLElement | null, cardSelector: string, staggerMs = 70) => {
+        if (!container || !('IntersectionObserver' in window)) return;
+
+        requestAnimationFrame(() => {
+          const cards = Array.from(container.querySelectorAll(cardSelector)) as HTMLElement[];
+          if (!cards.length) return;
+
+          // Group cards into rows by offsetTop
+          const rowMap = new Map<number, HTMLElement[]>();
+          cards.forEach((card) => {
+            if (card.classList.contains('revealed')) return;
+            const top = card.offsetTop;
+            let matchedKey: number | null = null;
+            for (const key of rowMap.keys()) {
+              if (Math.abs(top - key) <= 12) {
+                matchedKey = key;
+                break;
+              }
+            }
+            if (matchedKey !== null) {
+              rowMap.get(matchedKey)!.push(card);
+            } else {
+              rowMap.set(top, [card]);
+            }
+          });
+
+          const rows = Array.from(rowMap.values());
+          if (!rows.length) return;
+
+          const rowObserver = new IntersectionObserver(
+            (entries) => {
+              entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                const target = entry.target as HTMLElement;
+                const rowIdx = parseInt(target.getAttribute('data-row-idx') || '-1', 10);
+                if (rowIdx >= 0 && rows[rowIdx]) {
+                  const rowCards = rows[rowIdx];
+                  rowCards.forEach((c, idx) => {
+                    setTimeout(() => {
+                      c.classList.add('revealed');
+                    }, idx * staggerMs);
+                    rowObserver.unobserve(c);
+                  });
+                } else {
+                  target.classList.add('revealed');
+                  rowObserver.unobserve(target);
+                }
+              });
+            },
+            { threshold: 0.18, rootMargin: '0px 0px -80px 0px' }
+          );
+
+          rows.forEach((rowCards, rowIdx) => {
+            rowCards.forEach((card) => {
+              card.setAttribute('data-row-idx', String(rowIdx));
+              rowObserver.observe(card);
+            });
+          });
+        });
+      };
+
       const renderProductCards = (products: any[]) => {
         const grid = document.getElementById('main-product-grid');
         if (!grid) return;
@@ -615,8 +850,8 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
           const productType = p._productType || getProductTypeKey(p);
 
           const card = document.createElement('article');
-          card.className = 'product-card fade-in';
-          card.style.animationDelay = (0.05 + idx * 0.05) + 's';
+          card.className = 'product-card';
+          card.setAttribute('data-reveal', 'fade-up');
           card.setAttribute('data-product-id', p.id);
           card.setAttribute('data-product-type', productType);
           adminCache[p.id] = p;
@@ -763,10 +998,58 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         }
 
         initializeWishlistHearts();
+
+        // Row-by-row reveal for product cards
+        setupRowReveal(grid, '.product-card[data-reveal]', 90);
       };
 
-      const applyProductFilters = (shouldScroll: boolean = false) => {
+      const renderPagination = (totalItems: number, currentPage: number) => {
+        const container = document.getElementById('product-pagination');
+        if (!container) return;
+        const totalPages = Math.ceil(totalItems / PRODUCTS_PER_PAGE);
+        if (totalPages <= 1) {
+          container.innerHTML = '';
+          return;
+        }
+        const maxButtons = 5;
+        let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
+        let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+        if (endPage - startPage < maxButtons - 1) {
+          startPage = Math.max(1, endPage - maxButtons + 1);
+        }
+        let html = '';
+        html += `<button class="page-btn page-nav${currentPage === 1 ? ' disabled' : ''}" onclick="goToPage(${currentPage - 1})" aria-label="หน้าก่อนหน้า" ${currentPage === 1 ? 'disabled' : ''}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>`;
+        if (startPage > 1) {
+          html += `<button class="page-btn" onclick="goToPage(1)">1</button>`;
+          if (startPage > 2) html += `<span class="page-ellipsis">…</span>`;
+        }
+        for (let p = startPage; p <= endPage; p++) {
+          html += `<button class="page-btn${p === currentPage ? ' active' : ''}" onclick="goToPage(${p})" aria-current="${p === currentPage ? 'page' : 'false'}">${p}</button>`;
+        }
+        if (endPage < totalPages) {
+          if (endPage < totalPages - 1) html += `<span class="page-ellipsis">…</span>`;
+          html += `<button class="page-btn" onclick="goToPage(${totalPages})">${totalPages}</button>`;
+        }
+        html += `<button class="page-btn page-nav${currentPage === totalPages ? ' disabled' : ''}" onclick="goToPage(${currentPage + 1})" aria-label="หน้าถัดไป" ${currentPage === totalPages ? 'disabled' : ''}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>`;
+        container.innerHTML = html;
+      };
+
+      (window as any).goToPage = function (page: number) {
+        const total = productState.filteredTotal || 0;
+        const totalPages = Math.ceil(total / PRODUCTS_PER_PAGE);
+        if (page < 1 || page > totalPages) return;
+        productState.currentPage = page;
+        applyProductFilters(false, false);
+        scrollToProductsSection();
+      };
+
+      const applyProductFilters = (shouldScroll: boolean = false, resetPage: boolean = true) => {
         if (shouldScroll) scrollToProductsSection();
+        if (resetPage) productState.currentPage = 1;
 
         const filteredProducts = productState.allProducts
           .filter((product: any) => {
@@ -781,13 +1064,52 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
             const matchPrice = priceValue >= productState.filters.minPrice && priceValue <= productState.filters.maxPrice;
             const selectedShipping = productState.filters.shipping as string[];
             const matchShipping = selectedShipping.length === 0 || selectedShipping.includes(shippingKey);
+            
+            // Color tone filter
+            const selectedTones = productState.filters.colorTones as string[];
+            const matchColorTone = selectedTones.length === 0 || selectedTones.some((toneKey: string) => {
+              const [category, tone] = toneKey.split(':');
+              
+              // First, check if product has flowerTones or paperTones arrays saved in Firestore
+              if (category === 'flower' && Array.isArray(product.flowerTones)) {
+                return product.flowerTones.includes(tone);
+              }
+              
+              if (category === 'paper' && Array.isArray(product.paperTones)) {
+                return product.paperTones.includes(tone);
+              }
+              
+              // Fallback: search in description/name for older products without tone fields
+              const desc = String(product.description || '').toLowerCase();
+              const name = String(product.name || '').toLowerCase();
+              
+              if (category === 'flower') {
+                // Match: โทนสี[สี], ดอก[สี], [สี] (in description/name)
+                const toneText = `โทนสี${tone.toLowerCase()}`;
+                const flowerText = `ดอก${tone.toLowerCase()}`;
+                return desc.includes(toneText) || name.includes(toneText) || 
+                       desc.includes(flowerText) || name.includes(flowerText) ||
+                       desc.includes(tone.toLowerCase()) || name.includes(tone.toLowerCase());
+              } else if (category === 'paper') {
+                // Match: กระดาษ[สี], ห่อ[สี], [สี] (in context of paper)
+                const paperText = `กระดาษ${tone.toLowerCase()}`;
+                const wrapText = `ห่อ${tone.toLowerCase()}`;
+                return desc.includes(paperText) || name.includes(paperText) ||
+                       desc.includes(wrapText) || name.includes(wrapText);
+              }
+              return false;
+            });
 
-            return matchType && matchPrice && matchShipping;
+            return matchType && matchPrice && matchShipping && matchColorTone;
           })
           .sort((a: any, b: any) => {
             if (productState.filters.sort === 'likes') {
               const likesDiff = Number(b._likesValue ?? b.likes ?? 0) - Number(a._likesValue ?? a.likes ?? 0);
               if (likesDiff !== 0) return likesDiff;
+            } else if (productState.filters.sort === 'ready') {
+              const readyA = (Boolean(a.readyToShip) && Number(a.stockQuantity || 0) > 0) ? 1 : 0;
+              const readyB = (Boolean(b.readyToShip) && Number(b.stockQuantity || 0) > 0) ? 1 : 0;
+              if (readyA !== readyB) return readyB - readyA;
             }
 
             const createdAtDiff = Number(b._createdAtMs ?? 0) - Number(a._createdAtMs ?? 0);
@@ -796,9 +1118,15 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
             return Number(a._originalIndex ?? 0) - Number(b._originalIndex ?? 0);
           });
 
+        productState.filteredTotal = filteredProducts.length;
+        const page = productState.currentPage || 1;
+        const start = (page - 1) * PRODUCTS_PER_PAGE;
+        const pageProducts = filteredProducts.slice(start, start + PRODUCTS_PER_PAGE);
+
         requestAnimationFrame(() => {
-          renderProductCards(filteredProducts);
+          renderProductCards(pageProducts);
           syncProductFilterUI(filteredProducts.length);
+          renderPagination(filteredProducts.length, page);
         });
       };
 
@@ -835,7 +1163,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         applyProductFilters(false);
       };
       (window as any).setProductSort = function (sortKey: string) {
-        productState.filters.sort = sortKey === 'likes' ? 'likes' : 'latest';
+        productState.filters.sort = ['likes', 'ready', 'latest'].includes(sortKey) ? sortKey : 'likes';
         applyProductFilters(false);
       };
       (window as any).setShippingFilter = function (shippingKey: string) {
@@ -860,8 +1188,8 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
           return;
         }
 
-        if (filterType === 'likes') {
-          productState.filters.sort = 'likes';
+        if (filterType === 'likes' || filterType === 'ready' || filterType === 'latest') {
+          productState.filters.sort = filterType;
           applyProductFilters(false);
           return;
         }
@@ -871,13 +1199,49 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
           applyProductFilters(false);
         }
       };
+      
+      (window as any).toggleDeliveryFilter = function (filterType: string, checked: boolean) {
+        if (checked) {
+          const currentShipping = productState.filters.shipping as string[];
+          if (!currentShipping.includes(filterType)) {
+            productState.filters.shipping = [...currentShipping, filterType];
+          }
+        } else {
+          const currentShipping = productState.filters.shipping as string[];
+          productState.filters.shipping = currentShipping.filter((k: string) => k !== filterType);
+        }
+        applyProductFilters(false);
+      };
+      
+      (window as any).toggleColorToneFilter = function (colorTone: string, category: string) {
+        const key = `${category}:${colorTone}`;
+        const currentTones = productState.filters.colorTones as string[];
+        
+        if (currentTones.includes(key)) {
+          productState.filters.colorTones = currentTones.filter((c: string) => c !== key);
+        } else {
+          productState.filters.colorTones = [...currentTones, key];
+        }
+        
+        // Update button states
+        document.querySelectorAll('.color-tone-option').forEach((btn: any) => {
+          const tone = btn.getAttribute('data-color-tone');
+          const cat = btn.getAttribute('data-color-category');
+          const btnKey = `${cat}:${tone}`;
+          btn.classList.toggle('active', productState.filters.colorTones.includes(btnKey));
+        });
+        
+        applyProductFilters(false);
+      };
+      
       (window as any).resetProductFilters = function () {
         productState.filters = {
           type: 'all',
           minPrice: PRODUCT_PRICE_MIN,
           maxPrice: PRODUCT_PRICE_MAX,
           shipping: [] as string[],
-          sort: 'latest',
+          colorTones: [] as string[],
+          sort: 'likes',
         };
         applyProductFilters(false);
       };
@@ -892,11 +1256,30 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         const visibleProducts = (products || []).filter((product: any) => !isReferenceProduct(product));
 
         if (!visibleProducts || visibleProducts.length === 0) {
+          _cachedProductsSignature = '';
+          _cachedProductsList = null;
           productState.allProducts = [];
           renderProductCards([]);
           syncProductFilterUI(0);
           return;
         }
+
+        // Build a lightweight signature of key fields to detect real data changes
+        const newSignature = visibleProducts.map((p: any) =>
+          `${p.id}:${p.likes ?? 0}:${p.soldOut ?? 0}:${p.stockQuantity ?? 0}`
+        ).join('|');
+
+        const existingCards = grid.querySelectorAll('.product-card');
+
+        if (newSignature === _cachedProductsSignature && existingCards.length > 0) {
+          // Data unchanged and cards are already rendered — just sync wishlist hearts
+          initializeWishlistHearts();
+          return;
+        }
+
+        // Data changed or first load — update cache and re-render
+        _cachedProductsSignature = newSignature;
+        _cachedProductsList = visibleProducts;
 
         productState.allProducts = visibleProducts.map((product: any, index: number) => ({
           ...product,
@@ -924,6 +1307,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         applyProductFilters(false);
       }
 
+
       updateCartUI();
       updateWishlistBadge();
       initializeWishlistHearts();
@@ -932,7 +1316,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
 
       // Listeners for cart/wishlist
       const cartBtn = document.getElementById('nav-cart-btn');
-      if (cartBtn) cartBtn.onclick = () => { window.location.href = '/cart'; };
+      if (cartBtn) cartBtn.onclick = () => { router.push('/cart'); };
 
       // Listeners for Notification Bell
       const notifBtn = document.getElementById('nav-notif-btn');
@@ -1144,23 +1528,107 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         drawer.querySelectorAll('.drawer-link').forEach((a: any) => a.onclick = closeDrawer);
       }
 
-      // ===== Bottom Tab Bar =====
+      // ===== Bottom Tab Bar & Navigation Highlight =====
+      let isProgrammaticScroll = false;
+      let scrollTimer: any = null;
+
+      const setActiveTab = (tabKey: string) => {
+        const tabMap: Record<string, string> = {
+          'home': 'tab-home',
+          'categories': 'tab-cat',
+          'products': 'tab-prod',
+          'wishlist': 'tab-wishlist-tab'
+        };
+        const targetId = tabMap[tabKey] || tabKey;
+        const allTabs = document.querySelectorAll('.tab-item');
+        allTabs.forEach((t: any) => {
+          if (t.id === targetId) {
+            t.classList.add('active');
+          } else {
+            t.classList.remove('active');
+          }
+        });
+
+        // Sync desktop nav links
+        const navLinks = document.querySelectorAll('.nav-links a');
+        navLinks.forEach((a: any) => {
+          const href = a.getAttribute('href') || '';
+          if ((tabKey === 'categories' && href === '#categories') ||
+              (tabKey === 'products' && href === '#products')) {
+            a.classList.add('active');
+          } else if (href.startsWith('#')) {
+            a.classList.remove('active');
+          }
+        });
+
+        // Sync drawer links
+        const drawerLinks = document.querySelectorAll('.drawer-link');
+        drawerLinks.forEach((a: any) => {
+          const href = a.getAttribute('href') || '';
+          if ((tabKey === 'categories' && href === '#categories') ||
+              (tabKey === 'products' && href === '#products')) {
+            a.classList.add('active');
+          } else if (href.startsWith('#')) {
+            a.classList.remove('active');
+          }
+        });
+      };
+
+      const scrollToTarget = (href: string) => {
+        if (!href || href === '#' || href === '#home') {
+          setActiveTab('home');
+          isProgrammaticScroll = true;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          clearTimeout(scrollTimer);
+          scrollTimer = setTimeout(() => { isProgrammaticScroll = false; }, 800);
+          return;
+        }
+
+        const target = document.querySelector(href);
+        if (target) {
+          if (href === '#categories') setActiveTab('categories');
+          else if (href === '#products') setActiveTab('products');
+
+          isProgrammaticScroll = true;
+          const rect = target.getBoundingClientRect();
+          const targetTop = rect.top + window.scrollY - 70;
+          window.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+          clearTimeout(scrollTimer);
+          scrollTimer = setTimeout(() => { isProgrammaticScroll = false; }, 800);
+        }
+      };
+
+      // Handle bottom tab clicks
       const tabItems = document.querySelectorAll('.tab-item');
       tabItems.forEach((tab: any) => {
-        tab.onclick = () => {
-          tabItems.forEach((t: any) => t.classList.remove('active'));
-          tab.classList.add('active');
+        tab.onclick = (e: MouseEvent) => {
+          const href = tab.getAttribute('href') || '';
+          if (href.startsWith('#')) {
+            e.preventDefault();
+            scrollToTarget(href);
+          }
         };
       });
 
-      // ===== Smooth Scroll =====
+      // Intercept nav-logo clicks on homepage so it smoothly scrolls to top without page reload
+      document.querySelectorAll('.nav-logo').forEach((logo: any) => {
+        logo.onclick = (e: MouseEvent) => {
+          const href = logo.getAttribute('href');
+          if (href === '/' || href === '#' || !href) {
+            e.preventDefault();
+            scrollToTarget('#');
+          }
+        };
+      });
+
+      // Smooth Scroll for other anchor links
       document.querySelectorAll('a[href^="#"]').forEach((anchor: any) => {
+        if (anchor.classList.contains('tab-item')) return;
         anchor.onclick = function (this: HTMLElement, e: any) {
-          e.preventDefault();
           const href = this.getAttribute('href') || '';
-          if (!href || href === '#') return;
-          const target = document.querySelector(href);
-          if (target) target.scrollIntoView({ behavior: 'smooth' });
+          if (!href) return;
+          e.preventDefault();
+          scrollToTarget(href);
 
           if (this.classList.contains('drawer-link')) {
             const drawer = document.getElementById('mobile-drawer');
@@ -1175,6 +1643,43 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
           }
         };
       });
+
+      // Scrollspy: update menu bar icon color based on scroll position
+      const handleScrollspy = () => {
+        if (isProgrammaticScroll) return;
+        const scrollY = window.scrollY;
+        const categoriesEl = document.getElementById('categories');
+        const productsEl = document.getElementById('products');
+
+        const catTop = categoriesEl ? categoriesEl.getBoundingClientRect().top + scrollY - 200 : Infinity;
+        const prodTop = productsEl ? productsEl.getBoundingClientRect().top + scrollY - 200 : Infinity;
+
+        if (scrollY >= prodTop) {
+          setActiveTab('products');
+        } else if (scrollY >= catTop) {
+          setActiveTab('categories');
+        } else {
+          setActiveTab('home');
+        }
+      };
+
+      let scrollThrottle: any = null;
+      const onScrollListener = () => {
+        if (!scrollThrottle) {
+          scrollThrottle = requestAnimationFrame(() => {
+            handleScrollspy();
+            scrollThrottle = null;
+          });
+        }
+      };
+      window.addEventListener('scroll', onScrollListener, { passive: true });
+
+      // Check initial URL hash
+      if (window.location.hash === '#categories') {
+        setActiveTab('categories');
+      } else if (window.location.hash === '#products') {
+        setActiveTab('products');
+      }
 
       // ===== Profile Dropdown Toggle =====
       const profileBtn = document.getElementById('nav-profile-btn');
@@ -1197,11 +1702,42 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
       }
       document.addEventListener('click', clickOutsideHandler);
 
+      // ===== Scroll Reveal (IntersectionObserver) =====
+
+      // Helper: reveal sections/standalone elements simply
+      const sectionRevealObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('revealed');
+              sectionRevealObserver.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.18, rootMargin: '0px 0px -80px 0px' }
+      );
+
+      // Observe all standalone reveal elements (exclude cards which use row reveal)
+      document.querySelectorAll('[data-reveal]:not(.category-card):not(.product-card)').forEach((el) => {
+        sectionRevealObserver.observe(el);
+      });
+
+      // Category cards row-by-row reveal
+      const catSection = document.querySelector('.section-two-content') as HTMLElement | null;
+      setupRowReveal(catSection, '.category-card[data-reveal]', 120);
+
+      // Initial SSR product cards row-by-row reveal
+      const mainGrid = document.getElementById('main-product-grid');
+      setupRowReveal(mainGrid, '.product-card[data-reveal]', 90);
+
       // Cleanup on re-run
       return () => {
         clearInterval(slideshowInterval);
+        clearTimeout(scrollTimer);
+        window.removeEventListener('scroll', onScrollListener);
         document.removeEventListener('click', clickOutsideHandler);
         window.removeEventListener('bearhasflower-notifs', handleNotifEvent);
+        sectionRevealObserver.disconnect();
       };
     };
 
@@ -1214,21 +1750,17 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
       }
     };
 
-    // Delay slightly to ensure DOM is ready after re-render
+    // Run once on mount only — auth UI updates happen via updateUserAuthDOM directly
     const cleanup = initApp();
 
     return cleanup;
-  }, [user, loading]);
-
-  if (loading) return (
-    <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fffafb' }}>
-      <div style={{ color: '#db8a9e', fontSize: '1.2rem', fontFamily: 'serif', fontStyle: 'italic' }}>Bear has flower...</div>
-    </div>
-  );
+  }, []);
 
   return (
     <>
-      <div dangerouslySetInnerHTML={{
+      <div
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{
         __html: `
 
   <!-- Navbar -->
@@ -1290,36 +1822,12 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
             </svg>
           </div>
           <div class="profile-dropdown" id="profile-dropdown">
-            ${user ? `
-              <div class="profile-dropdown-header">
-                <span class="user-id-label">ผู้ใช้งาน</span>
-                <span class="user-id-val">${user.email?.split('@')[0] || user.phoneNumber || 'User'}</span>
-              </div>
-              <div class="profile-dropdown-divider"></div>
-              ${isAdmin ? `
-                <a href="/admin" class="profile-dropdown-item admin-link">
-                  <svg viewBox="0 0 24 24" fill="currentColor" style="width: 16px; height: 16px;">
-                    <path d="M19.9 12.66a1 1 0 0 1 0-1.32l1.28-1.44a1 1 0 0 0 .12-1.17l-2-3.46a1 1 0 0 0-1.07-.48l-1.88.38a1 1 0 0 1-1.15-.66l-.61-1.83a1 1 0 0 0-.95-.68h-4a1 1 0 0 0-1 .68l-.56 1.83a1 1 0 0 1-1.15.66L5 4.79a1 1 0 0 0-1 .48L2 8.73a1 1 0 0 0 .1 1.17l1.27 1.44a1 1 0 0 1 0 1.32L2.1 14.1a1 1 0 0 0-.1 1.17l2 3.46a1 1 0 0 0 1.07.48l1.88-.38a1 1 0 0 1 1.15.66l.61 1.83a1 1 0 0 0 1 .68h4a1 1 0 0 0 .95-.68l.61-1.83a1 1 0 0 1 1.15-.66l1.88.38a1 1 0 0 0 1.07-.48l2-3.46a1 1 0 0 0-.12-1.17ZM18.41 14l.8.9l-1.28 2.22l-1.18-.24a3 3 0 0 0-3.45 2L12.92 20h-2.56L10 18.86a3 3 0 0 0-3.45-2l-1.18.24l-1.3-2.21l.8-.9a3 3 0 0 0 0-4l-.8-.9l1.28-2.2l1.18.24a3 3 0 0 0 3.45-2L10.36 4h2.56l.38 1.14a3 3 0 0 0 3.45 2l1.18-.24l1.28 2.22l-.8.9a3 3 0 0 0 0 3.98m-6.77-6a4 4 0 1 0 4 4a4 4 0 0 0-4-4m0 6a2 2 0 1 1 2-2a2 2 0 0 1-2 2"></path>
-                  </svg>
-                  <span>ระบบหลังบ้าน</span>
-                </a>
-              ` : ''}
-              <button class="profile-dropdown-item logout-btn" onclick="handleLogout()">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 16px; height: 16px;">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                  <polyline points="16 17 21 12 16 7"></polyline>
-                  <line x1="21" y1="12" x2="9" y2="12"></line>
-                </svg>
-                <span>ออกจากระบบ</span>
-              </button>
-            ` : `
-              <div class="profile-dropdown-header no-border">
-                <span class="welcome-text">ยินดีต้อนรับ</span>
-              </div>
-              <a href="/login" class="profile-dropdown-item login-link">
-                <span>เข้าสู่ระบบ / สมัครสมาชิก</span>
-              </a>
-            `}
+            <div class="profile-dropdown-header no-border">
+              <span class="welcome-text">ยินดีต้อนรับ</span>
+            </div>
+            <a href="/login" class="profile-dropdown-item login-link">
+              <span>เข้าสู่ระบบ / สมัครสมาชิก</span>
+            </a>
           </div>
         </div>
 
@@ -1335,22 +1843,9 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
     <div class="drawer-backdrop" id="drawer-backdrop"></div>
     <div class="drawer-panel">
       <div class="drawer-logo">"Bear has flower"</div>
-      
-      ${user ? `
-        <div style="padding: 10px 10px; margin-bottom: 10px; font-size: 1rem; color: #a08a8e; border-bottom: 1px solid #fdf5f6; text-align: left;">
-          ID: <span style="color: #db8a9e; font-weight: 600;">${user.email?.split('@')[0] || 'User'}</span>
-        </div>
-      ` : ''}
 
-      ${isAdmin ? `
-        <a href="/admin" class="drawer-link" style="color: var(--rose-gold); font-weight: 600; border-bottom: 1px dashed #fdf5f6; margin-bottom: 10px; padding-bottom: 12px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-            <line x1="9" y1="3" x2="9" y2="21"></line>
-          </svg>
-          ระบบหลังบ้าน (Admin)
-        </a>
-      ` : ''}
+      <div id="drawer-user-info"></div>
+      <div id="drawer-admin-link"></div>
 
       <a href="#categories" class="drawer-link">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -1390,26 +1885,15 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         ติดต่อ
       </a>
 
-      <div style="border-top: 1px solid #fdf5f6;">
-        ${user ? `
-          <button onclick="handleLogout()" class="drawer-logout-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
-            ออกจากระบบ
-          </button>
-        ` : `
-          <a href="/login" class="drawer-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
-              <polyline points="10 17 15 12 10 7"></polyline>
-              <line x1="15" y1="12" x2="3" y2="12"></line>
-            </svg>
-            เข้าสู่ระบบ / สมัครสมาชิก
-          </a>
-        `}
+      <div style="border-top: 1px solid #fdf5f6;" id="drawer-auth-btn-wrap">
+        <a href="/login" class="drawer-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+            <polyline points="10 17 15 12 10 7"></polyline>
+            <line x1="15" y1="12" x2="3" y2="12"></line>
+          </svg>
+          เข้าสู่ระบบ / สมัครสมาชิก
+        </a>
       </div>
     </div>
   </div>
@@ -1463,14 +1947,17 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
 
   <!-- Hero -->
   <section class="hero">
-    <h1 class="brand-title">Bear has flower</h1>
-    <p class="brand-sub">- หมีมีดอกไม้ -</p>
-    <div id="store-closed-notice-mount"></div>
-
     <div class="banner-container">
       <div class="slides" id="slides">
         <div class="slide">
+          <div class="slide-overlay">
+            <p class="slide-tagline">BEAUTIFUL FOREVER, MEANINGFUL ALWAYS.</p>
+            <h1 class="slide-heading">BEAR HAS FLOWER</h1>
+            <p class="slide-desc">ดอกไม้ประดิษฐ์สุดพิเศษ ออกแบบด้วยใจ<br/>เพื่อส่งต่อความทรงจำดีๆ ในทุกโอกาส</p>
+            <a href="#products" class="slide-cta" onclick="event.preventDefault(); (function(){ var el=document.getElementById('products'); if(!el) return; var top=el.getBoundingClientRect().top + window.scrollY - 80; window.scrollTo({top: top, behavior: 'smooth'}); })()">เลือกซื้อดอกไม้</a>
+          </div>
         </div>
+
         <div class="slide" onclick="window.location.href='/login'" style="cursor:pointer;">
         </div>
         <div class="slide" onclick="window.open('https://line.me/ti/g2/DWiHGO3pg2QUjM0ikHEFrqB4AddZTnsjTbjmrA?utm_source=invitation&utm_medium=link_copy&utm_campaign=default', '_blank')" style="cursor:pointer;">
@@ -1484,19 +1971,21 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         <div class="dot" onclick="goSlide(2)"></div>
       </div>
     </div>
+
+    <div id="store-closed-notice-mount"></div>
   </section>
 
   <!-- Welcome -->
-  <section class="welcome-section">
+  <section class="welcome-section" data-reveal="fade-up">
     <div class="divider-line">
       <span class="welcome-title">Welcome</span>
     </div>
-    <p class="slogan">"ให้ดอกไม้ของเรา แทนความทรงจำที่ไม่มีวันเหี่ยวเฉา"</p>
-    <a href="/design-bouquet" class="order-btn" id="design-btn">ออกแบบช่อดอกไม้</a>
+    <p class="slogan" data-reveal="fade-up" data-reveal-delay="1">"ให้ดอกไม้ของเรา แทนความทรงจำที่ไม่มีวันเหี่ยวเฉา"</p>
+    <a href="/design-bouquet" class="order-btn" id="design-btn" data-reveal="scale-up" data-reveal-delay="2">ออกแบบช่อดอกไม้</a>
   </section>
 
   <!-- Category Section -->
-  <div class="section-heading" id="categories">
+  <div class="section-heading" id="categories" data-reveal="fade-up">
     <h2>Collections</h2>
     <p class="subtitle">คอลเลกชัน</p>
   </div>
@@ -1504,7 +1993,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
   <section class="section-two">
     <div class="section-two-content">
 
-      <div class="category-card fade-in" id="cat-glitter" onclick="filterProducts('glitter')" style="cursor: pointer;">
+      <div class="category-card" id="cat-glitter" onclick="filterProducts('glitter')" style="cursor: pointer;" data-reveal="zoom">
         <div class="cat-bg cat-bg-1"></div>
         <div class="cat-deco"></div>
         <div class="cat-overlay">
@@ -1512,15 +2001,15 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         </div>
       </div>
 
-      <div class="category-card fade-in" id="cat-velvet" onclick="filterProducts('velvet')" style="animation-delay:.1s; cursor: pointer;">
+      <div class="category-card" id="cat-velvet" onclick="filterProducts('velvet')" style="cursor: pointer;" data-reveal="zoom">
         <div class="cat-bg cat-bg-2"></div>
         <div class="cat-deco"></div>
         <div class="cat-overlay">
-          <h3 class="cat-title">ดอกไม้ลวด<br>กำมะหยี่</h3>
+          <h3 class="cat-title">ดอกไม้<br>ลวดกำมะหยี่</h3>
         </div>
       </div>
 
-      <div class="category-card fade-in" id="cat-artificial" onclick="filterProducts('artificial')" style="animation-delay:.2s; cursor: pointer;">
+      <div class="category-card" id="cat-artificial" onclick="filterProducts('artificial')" style="cursor: pointer;" data-reveal="zoom">
         <div class="cat-bg cat-bg-3"></div>
         <div class="cat-deco"></div>
         <div class="cat-overlay">
@@ -1528,11 +2017,11 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         </div>
       </div>
 
-      <div class="category-card fade-in" id="cat-reference" onclick="filterProducts('money_bouquet')" style="animation-delay:.3s; cursor: pointer;">
+      <div class="category-card" id="cat-reference" onclick="filterProducts('money_bouquet')" style="cursor: pointer;" data-reveal="zoom">
         <div class="cat-bg cat-bg-reference"></div>
         <div class="cat-deco"></div>
         <div class="cat-overlay">
-          <h3 class="cat-title">ดอกไม้ธนบัตร</h3>
+          <h3 class="cat-title">ดอกไม้<br>ธนบัตร</h3>
         </div>
       </div>
 
@@ -1540,22 +2029,42 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
   </section>
 
   <!-- Products Section -->
-  <div class="section-heading" id="products" onclick="filterProducts('all')" style="cursor:pointer;" title="แสดงสินค้าทั้งหมด">
+  <div class="section-heading" id="products" onclick="filterProducts('all')" style="cursor:pointer;" title="แสดงสินค้าทั้งหมด" data-reveal="fade-up">
     <h2>Our Products</h2>
     <p class="subtitle">สินค้าของเรา</p>
   </div>
 
-  <div class="product-filter-shell" id="product-filter-shell">
-    <div style="max-width: 1280px; margin: 0 auto; display: flex; justify-content: flex-end;">
-      <button class="product-filter-toggle" style="margin: 0;" id="product-filter-toggle" type="button" onclick="toggleProductFilters()" aria-expanded="false" aria-controls="product-filter-panel" aria-label="ตัวกรองสินค้า">
+  <div class="product-filter-shell" id="product-filter-shell" data-reveal="fade-up">
+    <div class="product-filter-top-bar" style="max-width: 1280px; margin: 0 auto; display: flex; justify-content: flex-start; align-items: center; gap: 10px;">
+      <button class="product-filter-toggle" id="product-filter-toggle" type="button" onclick="toggleProductFilters()" aria-expanded="false" aria-controls="product-filter-panel" aria-label="ตัวกรองสินค้า">
         <span class="product-filter-toggle-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 6h18"></path>
-            <path d="M6 12h12"></path>
-            <path d="M10 18h4"></path>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="6" x2="20" y2="6"></line>
+            <line x1="7" y1="12" x2="17" y2="12"></line>
+            <line x1="10" y1="18" x2="14" y2="18"></line>
           </svg>
         </span>
+        <span class="product-filter-toggle-text">ตัวกรอง</span>
       </button>
+
+      <div class="product-sort-box" id="product-sort-box">
+        <button type="button" class="product-sort-trigger" id="product-sort-trigger"
+          onclick="toggleSortDropdown()" aria-haspopup="listbox" aria-expanded="false"
+          aria-label="เรียงลำดับสินค้า">
+          <span class="product-sort-trigger-text" id="product-sort-label">ยอดนิยม</span>
+          <span class="product-sort-arrow" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </span>
+        </button>
+        <div class="product-sort-dropdown" id="product-sort-dropdown" role="listbox" aria-label="ตัวเลือกการเรียง">
+          <button type="button" class="product-sort-option active" data-sort-value="likes" role="option" aria-selected="true" onclick="selectSortOption('likes', 'ยอดนิยม', this)">ยอดนิยม</button>
+          <button type="button" class="product-sort-option" data-sort-value="ready" role="option" aria-selected="false" onclick="selectSortOption('ready', 'ช่อพร้อมส่ง', this)">ช่อพร้อมส่ง</button>
+          <button type="button" class="product-sort-option" data-sort-value="latest" role="option" aria-selected="false" onclick="selectSortOption('latest', 'ล่าสุด', this)">ล่าสุด</button>
+        </div>
+      </div>
+
     </div>
 
     <div class="product-filter-panel-wrap" id="product-filter-panel" aria-hidden="true">
@@ -1582,17 +2091,38 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
             <input id="product-price-min" class="range-input range-min" type="range" min="79" max="2000" step="1" value="79" oninput="updateProductPriceFilter('min', this.value)" />
             <input id="product-price-max" class="range-input range-max" type="range" min="79" max="2000" step="1" value="2000" oninput="updateProductPriceFilter('max', this.value)" />
           </div>
+          
+          <div class="color-tone-filter-section">
+            <div class="filter-label-row" style="margin-top: 20px; margin-bottom: 8px;">
+              <span class="filter-title">โทนสีดอกไม้</span>
+            </div>
+            <div class="color-tone-grid" id="color-tone-flower-grid">
+              <button type="button" class="color-tone-option" data-color-tone="ขาว" data-color-category="flower" onclick="toggleColorToneFilter('ขาว', 'flower')" aria-label="โทนสีขาว" style="background: #FFFFFF; border: 2px solid #e0e0e0;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="ชมพู" data-color-category="flower" onclick="toggleColorToneFilter('ชมพู', 'flower')" aria-label="โทนสีชมพู" style="background: #FFB6C1;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="แดง" data-color-category="flower" onclick="toggleColorToneFilter('แดง', 'flower')" aria-label="โทนสีแดง" style="background: #DC143C;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="ฟ้า" data-color-category="flower" onclick="toggleColorToneFilter('ฟ้า', 'flower')" aria-label="โทนสีฟ้า" style="background: #87CEEB;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="ม่วง" data-color-category="flower" onclick="toggleColorToneFilter('ม่วง', 'flower')" aria-label="โทนสีม่วง" style="background: #9370DB;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="ส้ม" data-color-category="flower" onclick="toggleColorToneFilter('ส้ม', 'flower')" aria-label="โทนสีส้ม" style="background: #FF8C00;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="เหลือง" data-color-category="flower" onclick="toggleColorToneFilter('เหลือง', 'flower')" aria-label="โทนสีเหลือง" style="background: #FFD700;"></button>
+            </div>
+            
+            <div class="filter-label-row" style="margin-top: 20px; margin-bottom: 8px;">
+              <span class="filter-title">โทนสีกระดาษ</span>
+            </div>
+            <div class="color-tone-grid" id="color-tone-paper-grid">
+              <button type="button" class="color-tone-option" data-color-tone="ขาว" data-color-category="paper" onclick="toggleColorToneFilter('ขาว', 'paper')" aria-label="กระดาษสีขาว" style="background: #FFFFFF; border: 2px solid #e0e0e0;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="ดำ" data-color-category="paper" onclick="toggleColorToneFilter('ดำ', 'paper')" aria-label="กระดาษสีดำ" style="background: #000000;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="น้ำตาล" data-color-category="paper" onclick="toggleColorToneFilter('น้ำตาล', 'paper')" aria-label="กระดาษสีน้ำตาล" style="background: #8B4513;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="ชมพู" data-color-category="paper" onclick="toggleColorToneFilter('ชมพู', 'paper')" aria-label="กระดาษสีชมพู" style="background: #FFB6C1;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="น้ำเงิน" data-color-category="paper" onclick="toggleColorToneFilter('น้ำเงิน', 'paper')" aria-label="กระดาษสีน้ำเงิน" style="background: #4169E1;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="เขียว" data-color-category="paper" onclick="toggleColorToneFilter('เขียว', 'paper')" aria-label="กระดาษสีเขียว" style="background: #32CD32;"></button>
+            </div>
+          </div>
         </div>
 
         <div class="filter-panel">
           <div class="filter-label-row">
-            <span class="filter-title">เรียงตาม</span>
-          </div>
-          <div class="filter-pill-row">
-            <button type="button" class="filter-pill active" data-filter-type="all" onclick="setCombinedFilter('all')">ทั้งหมด</button>
-            <button type="button" class="filter-pill" data-filter-type="latest" onclick="setCombinedFilter('latest')">ล่าสุด</button>
-            <button type="button" class="filter-pill" data-filter-type="likes" onclick="setCombinedFilter('likes')">ถูกใจเยอะสุด</button>
-            <button type="button" class="filter-pill" data-filter-type="ready" onclick="setCombinedFilter('ready')">ช่อพร้อมส่ง</button>
+            <span class="filter-title">ระยะเวลาจัดส่ง</span>
           </div>
           <div class="delivery-filter-grid">
             ${DELIVERY_FILTER_HTML}
@@ -1613,19 +2143,20 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
     <div class="product-grid" id="main-product-grid">
       ${initialProductHtml || ''}
     </div>
+    <div class="product-pagination" id="product-pagination" role="navigation" aria-label="การเลื่อนหน้า"></div>
   </section>
 
   <!-- Footer -->
-  <footer class="footer">
-    <div class="footer-brand">"Bear has flower"</div>
-    <div class="footer-tagline">Luxury Flower Studio</div>
-    <ul class="footer-links">
+  <footer class="footer" data-reveal="fade-up">
+    <div class="footer-brand" data-reveal="fade-up" data-reveal-delay="1">"Bear has flower"</div>
+    <div class="footer-tagline" data-reveal="fade-up" data-reveal-delay="2">Luxury Flower Studio</div>
+    <ul class="footer-links" data-reveal="fade-up" data-reveal-delay="3">
       <li><a href="#">คอลเลกชัน</a></li>
       <li><a href="/about">เกี่ยวกับเรา</a></li>
       <li><a href="/contact">ติดต่อ</a></li>
       <li><a href="#">Instagram</a></li>
     </ul>
-    <p class="footer-copy">&copy; 2025 Bear has flower. All rights reserved.</p>
+    <p class="footer-copy" data-reveal="fade-up" data-reveal-delay="4">&copy; 2025 Bear has flower. All rights reserved.</p>
   </footer>
 
   <!-- Clear Notifications Modal -->
@@ -1651,11 +2182,8 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
     </div>
   </div>
 
-  </div>
-
-  ${showWelcomePopup ? `
-  <!-- Welcome Popup -->
-  <div class="welcome-popup-overlay" id="welcome-popup-overlay">
+  <!-- Welcome Popup — always rendered, hidden by default, shown via JS when needed -->
+  <div class="welcome-popup-overlay" id="welcome-popup-overlay" style="display:none;">
     <div class="welcome-popup-content" style="padding: 0; overflow: hidden; width: 95%; max-width: 650px; border-radius: 16px; background: #fff; display: flex; flex-direction: column; align-items: center;">
       <button class="welcome-close-btn" style="z-index: 10; background: rgba(255,255,255,0.8); box-shadow: 0 2px 10px rgba(0,0,0,0.1);" onclick="document.getElementById('welcome-popup-overlay').style.display='none'" aria-label="ปิด">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1673,9 +2201,53 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
       </div>
     </div>
   </div>
-  ` : ''}
+
 
   <style>
+    /* ===== Scroll Reveal Animations ===== */
+    [data-reveal] {
+      opacity: 0 !important;
+      transform: translateY(44px);
+      transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+                  transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform;
+      animation: none !important;
+    }
+    [data-reveal="fade-up"] { transform: translateY(44px); }
+    [data-reveal="fade-down"] { transform: translateY(-30px); }
+    [data-reveal="fade-left"] { transform: translateX(-40px); }
+    [data-reveal="fade-right"] { transform: translateX(40px); }
+    [data-reveal="scale-up"] { transform: scale(0.9); }
+    [data-reveal="zoom"] { transform: scale(0.88) translateY(32px); }
+
+    [data-reveal].revealed {
+      opacity: 1 !important;
+      transform: translateY(0) scale(1) !important;
+    }
+
+    .product-card[data-reveal],
+    .category-card[data-reveal] {
+      animation: none !important;
+    }
+
+    /* Stagger delays for sibling groups */
+    [data-reveal-delay="1"] { transition-delay: 0.08s; }
+    [data-reveal-delay="2"] { transition-delay: 0.16s; }
+    [data-reveal-delay="3"] { transition-delay: 0.24s; }
+    [data-reveal-delay="4"] { transition-delay: 0.32s; }
+    [data-reveal-delay="5"] { transition-delay: 0.40s; }
+    [data-reveal-delay="6"] { transition-delay: 0.48s; }
+
+    /* Reduce motion for accessibility */
+    @media (prefers-reduced-motion: reduce) {
+      [data-reveal] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+
     #clear-notif-modal.show {
       display: flex !important;
       opacity: 1 !important;

@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { usePresetProduct } from '@/hooks/usePresetProduct';
 import { ToastProvider, useToast } from '@/components/Toast';
 import dynamic from 'next/dynamic';
@@ -334,9 +335,9 @@ function GlitterRoseContent() {
           selectedPaper: config.selectedPaper || null,
           selectedShape: config.selectedShape || null,
           selectedDecorations: config.selectedDecorations || [],
-          selectedRibbonJfyClearVariant: config.selectedRibbonJfyClearVariant || null,
-          selectedRibbonJfySolidVariant: config.selectedRibbonJfySolidVariant || null,
-          selectedMessageCardVariant: config.selectedMessageCardVariant || null,
+          selectedRibbonJfyClearVariant: config.selectedRibbonJfyClearVariant || (config.selectedDecorations?.includes('ribbon_jfy_clear') ? RIBBON_JFY_CLEAR_VARIANTS[0].id : null),
+          selectedRibbonJfySolidVariant: config.selectedRibbonJfySolidVariant || (config.selectedDecorations?.includes('ribbon_jfy_solid') ? RIBBON_JFY_SOLID_VARIANTS[0].id : null),
+          selectedMessageCardVariant: config.selectedMessageCardVariant || (config.selectedDecorations?.includes('message_card') ? MESSAGE_CARD_VARIANTS[0].id : null),
           basePrice: calculatedBasePrice,
           current: 4,
           maxStepReached: 4,
@@ -657,7 +658,7 @@ function GlitterRoseContent() {
         if (label) label += ' · ';
         label += names;
       }
-      items.push({ icon: '🌹', label });
+      items.push({ label });
     }
     if (state.selectedLayers.length > 0) {
       const names = state.selectedLayers.map(id => ROSE_LAYERS.find(c => c.id === id)?.name).join(', ');
@@ -666,30 +667,36 @@ function GlitterRoseContent() {
       if (state.selectedLayers.length > 1 && layerUnitPrice > 0) {
         label += ` (+${(state.selectedLayers.length - 1) * layerUnitPrice} ฿)`;
       }
-      items.push({ icon: '🌿', label });
+      items.push({ label });
     }
     if (state.selectedPaper || state.selectedShape) {
       let label = '';
-      if (state.selectedPaper) label += ROSE_PAPERS.find(c => c.id === state.selectedPaper)?.name || '';
+      if (state.selectedPaper) {
+        const pName = ROSE_PAPERS.find(c => c.id === state.selectedPaper)?.name || '';
+        label += pName ? (pName.startsWith('กระดาษ') ? pName : 'กระดาษ' + pName) : '';
+      }
       if (state.selectedShape) {
         const sName = ROSE_SHAPES.find(c => c.id === state.selectedShape)?.name || '';
         label += (label ? ' · ' : '') + 'ทรง' + sName;
       }
-      items.push({ icon: '📜', label });
+      items.push({ label });
     }
     if (state.selectedDecorations.length > 0) {
       const names = state.selectedDecorations.map(id => {
         const name = ROSE_DECORATIONS.find(c => c.id === id)?.name;
         if (id === 'ribbon_jfy_clear') {
-          return `${name} (${getRibbonJfyClearVariantLabel(state.selectedRibbonJfyClearVariant)})`;
+          const v = RIBBON_JFY_CLEAR_VARIANTS.find(item => item.id === state.selectedRibbonJfyClearVariant);
+          return v ? v.label : (name || id);
         }
         if (id === 'ribbon_jfy_solid') {
-          return `${name} (${getRibbonJfySolidVariantLabel(state.selectedRibbonJfySolidVariant)})`;
+          const v = RIBBON_JFY_SOLID_VARIANTS.find(item => item.id === state.selectedRibbonJfySolidVariant);
+          return v ? v.label : (name || id);
         }
         if (id === 'message_card') {
-          return `${name} (${getMessageCardVariantLabel(state.selectedMessageCardVariant)})`;
+          const v = MESSAGE_CARD_VARIANTS.find(item => item.id === state.selectedMessageCardVariant);
+          return v ? `${name} (${v.label})` : (name || id);
         }
-        return name;
+        return name || id;
       }).join(', ');
       const totalExtra = state.selectedDecorations.reduce((acc, id) => {
         const item = ROSE_DECORATIONS.find(c => c.id === id);
@@ -697,7 +704,7 @@ function GlitterRoseContent() {
       }, 0);
       let label = names;
       if (totalExtra > 0) label += ` (+${totalExtra} ฿)`;
-      items.push({ icon: '✨', label });
+      items.push({ label });
     }
     return items;
   };
@@ -741,9 +748,9 @@ function GlitterRoseContent() {
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <a href="/" className="nav-logo" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>
+          <Link href="/" className="nav-logo" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap' }}>
             &quot;Bear has flower&quot;
-          </a>
+          </Link>
         </div>
       </nav>
 
@@ -799,7 +806,6 @@ function GlitterRoseContent() {
             ) : (
               getSummaryItems().map((item, idx) => (
                 <span key={idx} className="summary-chip">
-                  <span className="chip-icon">{item.icon}</span>
                   {item.label}
                 </span>
               ))
@@ -839,7 +845,7 @@ function GlitterRoseContent() {
                 cursor: isStoreClosedNow && state.current === STEPS.length - 1 ? 'not-allowed' : 'pointer',
               }}
             >
-              {state.current === STEPS.length - 1 ? 'สั่งซื้อ' : 'ถัดไป'}
+              {state.current === STEPS.length - 1 ? 'เพิ่มลงตะกร้า' : 'ถัดไป'}
             </button>
           </div>
         </div>
@@ -1179,7 +1185,7 @@ function GlitterRoseContent() {
               cursor: isStoreClosedNow && state.current === STEPS.length - 1 ? 'not-allowed' : 'pointer',
             }}
           >
-            {state.current === STEPS.length - 1 ? 'สั่งซื้อ' : 'ถัดไป'}
+            {state.current === STEPS.length - 1 ? 'เพิ่มลงตะกร้า' : 'ถัดไป'}
           </button>
         </div>
       </div>
@@ -1225,7 +1231,13 @@ function GlitterRoseContent() {
               </span>
             </div>
             <div className="r-row" style={{ color: 'var(--text-muted)' }}>
-              <span>{(ROSE_PAPERS.find(x => x.id === state.selectedPaper)?.name || '-') + ' · ทรง' + (ROSE_SHAPES.find(x => x.id === state.selectedShape)?.name || '-')}</span><span></span>
+              <span>{(() => {
+                const pName = ROSE_PAPERS.find(x => x.id === state.selectedPaper)?.name;
+                const paperText = pName ? (pName.startsWith('กระดาษ') ? pName : 'กระดาษ' + pName) : '-';
+                const sName = ROSE_SHAPES.find(x => x.id === state.selectedShape)?.name;
+                const shapeText = sName ? 'ทรง' + sName : '-';
+                return `${paperText} · ${shapeText}`;
+              })()}</span><span></span>
             </div>
 
             <div className="r-row bold">
@@ -1244,15 +1256,18 @@ function GlitterRoseContent() {
               <span>{state.selectedDecorations.length > 0 ? state.selectedDecorations.map(id => {
                 const name = ROSE_DECORATIONS.find(x => x.id === id)?.name;
                 if (id === 'ribbon_jfy_clear') {
-                  return `${name} (${getRibbonJfyClearVariantLabel(state.selectedRibbonJfyClearVariant)})`;
+                  const v = RIBBON_JFY_CLEAR_VARIANTS.find(item => item.id === state.selectedRibbonJfyClearVariant);
+                  return v ? v.label : (name || id);
                 }
                 if (id === 'ribbon_jfy_solid') {
-                  return `${name} (${getRibbonJfySolidVariantLabel(state.selectedRibbonJfySolidVariant)})`;
+                  const v = RIBBON_JFY_SOLID_VARIANTS.find(item => item.id === state.selectedRibbonJfySolidVariant);
+                  return v ? v.label : (name || id);
                 }
                 if (id === 'message_card') {
-                  return `${name} (${getMessageCardVariantLabel(state.selectedMessageCardVariant)})`;
+                  const v = MESSAGE_CARD_VARIANTS.find(item => item.id === state.selectedMessageCardVariant);
+                  return v ? `${name} (${v.label})` : (name || id);
                 }
-                return name;
+                return name || id;
               }).join(', ') : '-'}</span><span></span>
             </div>
 
@@ -1273,7 +1288,7 @@ function GlitterRoseContent() {
               disabled={isStoreClosedNow}
               style={{ opacity: isStoreClosedNow ? 0.5 : 1, cursor: isStoreClosedNow ? 'not-allowed' : 'pointer' }}
             >
-              บันทึกลงตะกร้า
+              เพิ่มลงตะกร้า
             </button>
           </div>
         </div>

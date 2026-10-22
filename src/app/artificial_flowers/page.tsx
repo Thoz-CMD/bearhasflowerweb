@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { usePresetProduct } from '@/hooks/usePresetProduct';
 import { ToastProvider, useToast } from '@/components/Toast';
 import dynamic from 'next/dynamic';
@@ -384,9 +385,9 @@ function ArtificialFlowersContent() {
               <path d="M15 18l-6-6 6-6" />
             </svg>
           </button>
-          <a href="/" className="nav-logo" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>
+          <Link href="/" className="nav-logo" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>
             &quot;Bear has flower&quot;
-          </a>
+          </Link>
         </div>
       </nav>
 

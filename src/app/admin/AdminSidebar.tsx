@@ -77,7 +77,7 @@ const navItems: NavItem[] = [
     description: 'เพิ่มสินค้า',
     icon: PackagePlus,
     isActive: (pathname, searchParams) =>
-      pathname.startsWith('/admin/create-product') && searchParams.get('manage') !== 'true',
+      pathname === '/admin/create-product' && searchParams.get('manage') !== 'true',
     showInMobile: true,
     mobileOrder: 3,
   },
@@ -119,6 +119,13 @@ export default function AdminSidebar() {
   const mobileNavItems = [...navItems]
     .filter((item) => item.showInMobile)
     .sort((a, b) => (a.mobileOrder || 0) - (b.mobileOrder || 0));
+
+  // Hide sidebar and mobile nav when in product type-specific create pages
+  const isProductTypeCreatePage = pathname.startsWith('/admin/create-product/');
+  
+  if (isProductTypeCreatePage) {
+    return null;
+  }
 
   return (
     <>
@@ -167,7 +174,7 @@ export default function AdminSidebar() {
         </div>
       </aside>
 
-      <nav className={`${styles.mobileBottomNav} ${pathname.startsWith('/admin/create-product') ? styles.mobileBottomNavHidden : ''}`} aria-label="Admin mobile navigation">
+      <nav className={styles.mobileBottomNav} aria-label="Admin mobile navigation">
         {mobileNavItems.map((item) => {
           const Icon = item.icon;
           const active = item.isActive(pathname, params);

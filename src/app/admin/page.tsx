@@ -1,4 +1,4 @@
-'use client';
+'use client';         
 
 import React, { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -61,7 +61,7 @@ const getRoseColorHex = (colorId: string) => {
 
 const getDecorationLabel = (id: string, config: any) => {
   if (id === 'ribbon_jfy_clear' || id === 'ribbon_jfy_solid') {
-    const variant = config?.selectedRibbonJfyVariant || '';
+    const variant = (id === 'ribbon_jfy_clear' ? config?.selectedRibbonJfyClearVariant : config?.selectedRibbonJfySolidVariant) || config?.selectedRibbonJfyVariant || '';
     const map = id === 'ribbon_jfy_clear' ? RIBBON_JFY_CLEAR_VARIANTS_MAP : RIBBON_JFY_SOLID_VARIANTS_MAP;
     return map[variant] || ROSE_DECORATIONS_MAP[id] || id;
   }
@@ -288,6 +288,7 @@ function AdminPageContent() {
   const [couponSearch, setCouponSearch] = useState('');
   const [couponFilterStatus, setCouponFilterStatus] = useState<'all' | 'active' | 'inactive' | 'expired'>('all');
   const [editingCouponId, setEditingCouponId] = useState<string | null>(null);
+  const [selectedSlipModal, setSelectedSlipModal] = useState<string | null>(null);
 
   const syncAdminViewMode = (nextMode: 'manager' | 'florist' | 'finance' | 'coupon') => {
     setAdminViewMode(nextMode);
@@ -1514,7 +1515,7 @@ function AdminPageContent() {
           <div className="denied-icon">🔒</div>
           <h2>ไม่ได้รับอนุญาตให้เข้าถึง</h2>
           <p>ขออภัย หน้าเว็บส่วนนี้จำกัดการเข้าถึงเฉพาะผู้ดูแลระบบที่มีสิทธิ์เท่านั้น</p>
-          <button className="back-btn" onClick={() => window.location.href = '/'}>
+          <button className="back-btn" onClick={() => router.push('/')}>
             กลับไปหน้าหลัก
           </button>
         </div>
@@ -2742,7 +2743,8 @@ function AdminPageContent() {
             margin-bottom: 22px !important;
           }
           .dashboard-header-actions {
-            justify-content: space-between !important;
+            justify-content: flex-end !important;
+            gap: 10px !important;
           }
           .stats-grid {
             grid-template-columns: 1fr 1fr !important;
@@ -5508,6 +5510,23 @@ function AdminPageContent() {
               height: 13px;
             }
           }
+
+          /* Closure Date/Time Grid: Desktop 1 row 4 columns, Mobile 2 rows 2 columns */
+          .closure-datetime-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+          }
+          .closure-datetime-item {
+            min-width: 0;
+          }
+          @media (max-width: 768px) {
+            .closure-datetime-grid {
+              grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+              gap: 14px 10px !important;
+            }
+          }
       `}</style>
 
       <div className="dashboard-container">
@@ -5519,16 +5538,6 @@ function AdminPageContent() {
             </div>
 
             <div className="dashboard-header-actions">
-              {adminViewMode !== 'coupon' ? (
-                <button className="header-icon-btn" type="button" aria-label="Notifications">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5" />
-                    <path d="M9 17a3 3 0 0 0 6 0" />
-                  </svg>
-                  {notificationCount > 0 ? <span className="header-icon-badge">{notificationLabel}</span> : null}
-                </button>
-              ) : null}
-
               <div className="header-date-chip">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M8 2v4" />
@@ -5538,6 +5547,16 @@ function AdminPageContent() {
                 </svg>
                 <span>{todayLabel}</span>
               </div>
+
+              {adminViewMode !== 'coupon' ? (
+                <button className="header-icon-btn" type="button" aria-label="Notifications">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                  {notificationCount > 0 ? <span className="header-icon-badge">{notificationLabel}</span> : null}
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -5731,6 +5750,82 @@ function AdminPageContent() {
                                 </span>
                                 <span className="detail-status-meta">รหัส #{String(order.id).slice(0, 8).toUpperCase()}</span>
                               </div>
+
+                              {/* Customer Payment Slip */}
+                              {(() => {
+                                const slipUrl = order.paymentSlipUrl || order.slipUrl || order.slipImage || order.slip || order.finalPaymentSlipUrl;
+                                if (slipUrl) {
+                                  return (
+                                    <div style={{
+                                      margin: '14px 0 16px',
+                                      background: '#fff9fb',
+                                      border: '1.5px solid #f8d7e0',
+                                      borderRadius: '16px',
+                                      padding: '12px 14px',
+                                      boxShadow: '0 4px 15px rgba(219, 138, 158, 0.08)'
+                                    }}>
+                                      <div
+                                        onClick={() => setSelectedSlipModal(slipUrl)}
+                                        style={{
+                                          position: 'relative',
+                                          cursor: 'zoom-in',
+                                          borderRadius: '12px',
+                                          overflow: 'hidden',
+                                          border: '1px solid #f0dde2',
+                                          background: '#fff',
+                                          maxHeight: '240px',
+                                          display: 'flex',
+                                          alignItems: 'center',
+                                          justifyContent: 'center',
+                                          transition: 'transform 0.2s ease'
+                                        }}
+                                      >
+                                        <img
+                                          src={slipUrl}
+                                          alt="สลิปโอนเงิน"
+                                          style={{
+                                            width: '100%',
+                                            maxHeight: '240px',
+                                            objectFit: 'contain',
+                                            display: 'block'
+                                          }}
+                                        />
+                                        <div style={{
+                                          position: 'absolute',
+                                          bottom: '8px',
+                                          right: '8px',
+                                          background: 'rgba(0, 0, 0, 0.65)',
+                                          color: '#fff',
+                                          fontSize: '0.72rem',
+                                          fontWeight: 600,
+                                          padding: '4px 10px',
+                                          borderRadius: '999px',
+                                          backdropFilter: 'blur(4px)'
+                                        }}>
+                                          🔍 กดเพื่อซูมดูรูปใหญ่
+                                        </div>
+                                      </div>
+                                    </div>
+                                  );
+                                } else if (order.status === 'pending_verification' || order.status === 'pending_final_verification') {
+                                  return (
+                                    <div style={{
+                                      margin: '12px 0 16px',
+                                      padding: '12px',
+                                      background: '#fff8f9',
+                                      border: '1px dashed #f8bbd0',
+                                      borderRadius: '14px',
+                                      fontSize: '0.84rem',
+                                      color: '#a08a8e',
+                                      textAlign: 'center'
+                                    }}>
+                                      ⚠️ ไม่พบรูปสลิปโอนเงินแนบมากับออเดอร์นี้
+                                    </div>
+                                  );
+                                }
+                                return null;
+                              })()}
+
                               <div className="control-panel">
                                 {order.status === 'pending_verification' && (
                                   <button
@@ -5921,9 +6016,9 @@ function AdminPageContent() {
                 กำหนดช่วงเวลาที่ต้องการปิดระบบการสั่งซื้อชั่วคราว
               </p>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '16px', marginBottom: '16px' }}>
+              <div style={{ marginBottom: '16px' }}>
                 {/* Enable/Disable Toggle */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', gridColumn: '1 / -1' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
                   <button
                     type="button"
                     role="switch"
@@ -5972,100 +6067,109 @@ function AdminPageContent() {
                   </span>
                 </div>
 
-                {/* Start Date & Time */}
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
-                    วันเริ่มต้น
-                  </label>
-                  <DatePicker
-                    id="closure-start-date"
-                    placeholder="เลือกวันเริ่มต้น"
-                    value={closureStartDate}
-                    minDate="2020-01-01"
-                    onChange={(dateStr) => setClosureStartDate(dateStr)}
-                    disabled={!isSystemClosed}
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(219, 138, 158, 0.2)',
-                      fontSize: '0.95rem',
-                      opacity: isSystemClosed ? 1 : 0.5,
-                      background: '#fff'
-                    }}
-                  />
-                </div>
+                {/* Date & Time Grid: Desktop 1 row 4 columns, Mobile 2 rows 2 columns */}
+                <div className="closure-datetime-grid">
+                  {/* Start Date */}
+                  <div className="closure-datetime-item">
+                    <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
+                      วันเริ่มต้น
+                    </label>
+                    <DatePicker
+                      id="closure-start-date"
+                      placeholder="เลือกวันเริ่มต้น"
+                      value={closureStartDate}
+                      minDate="2020-01-01"
+                      onChange={(dateStr) => setClosureStartDate(dateStr)}
+                      disabled={!isSystemClosed}
+                      style={{
+                        width: '100%',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(219, 138, 158, 0.2)',
+                        fontSize: '0.95rem',
+                        opacity: isSystemClosed ? 1 : 0.5,
+                        background: '#fff'
+                      }}
+                    />
+                  </div>
 
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
-                    เวลาเริ่มต้น
-                  </label>
-                  <TimePicker
-                    id="closure-start-time"
-                    placeholder="เลือกเวลาเริ่มต้น"
-                    value={closureStartTime}
-                    selectedDate={closureStartDate || new Date().toISOString().split('T')[0]}
-                    minTime="00:00"
-                    onChange={(timeStr) => setClosureStartTime(timeStr)}
-                    disabled={!isSystemClosed}
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(219, 138, 158, 0.2)',
-                      fontSize: '0.95rem',
-                      opacity: isSystemClosed ? 1 : 0.5,
-                      background: '#fff'
-                    }}
-                  />
-                </div>
+                  {/* Start Time */}
+                  <div className="closure-datetime-item">
+                    <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
+                      เวลาเริ่มต้น
+                    </label>
+                    <TimePicker
+                      id="closure-start-time"
+                      placeholder="เลือกเวลาเริ่มต้น"
+                      value={closureStartTime}
+                      selectedDate={closureStartDate || new Date().toISOString().split('T')[0]}
+                      minTime="00:00"
+                      onChange={(timeStr) => setClosureStartTime(timeStr)}
+                      disabled={!isSystemClosed}
+                      style={{
+                        width: '100%',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(219, 138, 158, 0.2)',
+                        fontSize: '0.95rem',
+                        opacity: isSystemClosed ? 1 : 0.5,
+                        background: '#fff'
+                      }}
+                    />
+                  </div>
 
-                {/* End Date & Time */}
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
-                    วันสิ้นสุด
-                  </label>
-                  <DatePicker
-                    id="closure-end-date"
-                    placeholder="เลือกวันสิ้นสุด"
-                    value={closureEndDate}
-                    minDate="2020-01-01"
-                    onChange={(dateStr) => setClosureEndDate(dateStr)}
-                    disabled={!isSystemClosed}
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(219, 138, 158, 0.2)',
-                      fontSize: '0.95rem',
-                      opacity: isSystemClosed ? 1 : 0.5,
-                      background: '#fff'
-                    }}
-                  />
-                </div>
+                  {/* End Date */}
+                  <div className="closure-datetime-item">
+                    <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
+                      วันสิ้นสุด
+                    </label>
+                    <DatePicker
+                      id="closure-end-date"
+                      placeholder="เลือกวันสิ้นสุด"
+                      value={closureEndDate}
+                      minDate="2020-01-01"
+                      onChange={(dateStr) => setClosureEndDate(dateStr)}
+                      disabled={!isSystemClosed}
+                      style={{
+                        width: '100%',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(219, 138, 158, 0.2)',
+                        fontSize: '0.95rem',
+                        opacity: isSystemClosed ? 1 : 0.5,
+                        background: '#fff'
+                      }}
+                    />
+                  </div>
 
-                <div>
-                  <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
-                    เวลาสิ้นสุด
-                  </label>
-                  <TimePicker
-                    id="closure-end-time"
-                    placeholder="เลือกเวลาสิ้นสุด"
-                    value={closureEndTime}
-                    selectedDate={closureEndDate || new Date().toISOString().split('T')[0]}
-                    minTime="00:00"
-                    onChange={(timeStr) => setClosureEndTime(timeStr)}
-                    disabled={!isSystemClosed}
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: '10px',
-                      border: '1px solid rgba(219, 138, 158, 0.2)',
-                      fontSize: '0.95rem',
-                      opacity: isSystemClosed ? 1 : 0.5,
-                      background: '#fff'
-                    }}
-                  />
+                  {/* End Time */}
+                  <div className="closure-datetime-item">
+                    <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
+                      เวลาสิ้นสุด
+                    </label>
+                    <TimePicker
+                      id="closure-end-time"
+                      placeholder="เลือกเวลาสิ้นสุด"
+                      value={closureEndTime}
+                      selectedDate={closureEndDate || new Date().toISOString().split('T')[0]}
+                      minTime="00:00"
+                      onChange={(timeStr) => setClosureEndTime(timeStr)}
+                      disabled={!isSystemClosed}
+                      style={{
+                        width: '100%',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(219, 138, 158, 0.2)',
+                        fontSize: '0.95rem',
+                        opacity: isSystemClosed ? 1 : 0.5,
+                        background: '#fff'
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {/* Message */}
-                <div style={{ gridColumn: '1 / -1' }}>
+                <div style={{ marginTop: '16px' }}>
                   <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#5c4738', fontSize: '0.9rem' }}>
                     ข้อความแจ้งเตือน
                   </label>
@@ -6628,7 +6732,7 @@ function AdminPageContent() {
                       ? (ROSE_SHAPES_MAP[cfg.selectedShape] || cfg.selectedShape)
                       : '';
                     const decorationsTrans = cfg && cfg.selectedDecorations
-                      ? (cfg.selectedDecorations || []).map((id: string) => ROSE_DECORATIONS_MAP[id] || id).join(', ')
+                      ? (cfg.selectedDecorations || []).map((id: string) => getDecorationLabel(id, cfg)).join(', ')
                       : '';
 
                     const deliveryDate = cfg?.deliveryDate || '';
@@ -7357,6 +7461,99 @@ function AdminPageContent() {
           </div>
         )}
       </div>
+
+      {/* Lightbox Modal for Customer Payment Slip */}
+      {selectedSlipModal && (
+        <div
+          onClick={() => setSelectedSlipModal(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.88)',
+            zIndex: 999999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            backdropFilter: 'blur(6px)',
+            animation: 'fadeIn 0.2s ease-out'
+          }}
+        >
+          <div
+            style={{
+              position: 'relative',
+              maxWidth: '92vw',
+              maxHeight: '92vh',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              marginBottom: '10px',
+              color: '#fff'
+            }}>
+              <span style={{ fontSize: '0.95rem', fontWeight: 600 }}>🧾 สลิปโอนเงินของลูกค้า</span>
+              <a
+                href={selectedSlipModal}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  color: '#fff',
+                  fontSize: '0.82rem',
+                  textDecoration: 'underline',
+                  marginRight: '36px'
+                }}
+              >
+                เปิดแท็บใหม่ ↗
+              </a>
+            </div>
+
+            <img
+              src={selectedSlipModal}
+              alt="สลิปโอนเงินขนาดเต็ม"
+              style={{
+                maxWidth: '92vw',
+                maxHeight: '82vh',
+                objectFit: 'contain',
+                borderRadius: '16px',
+                boxShadow: '0 15px 40px rgba(0,0,0,0.5)',
+                background: '#fff'
+              }}
+            />
+
+            <button
+              onClick={() => setSelectedSlipModal(null)}
+              style={{
+                position: 'absolute',
+                top: '-10px',
+                right: '-10px',
+                background: '#ff4d4f',
+                color: '#fff',
+                border: '2px solid #fff',
+                borderRadius: '50%',
+                width: '34px',
+                height: '34px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1rem',
+                fontWeight: 'bold',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+                zIndex: 2
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

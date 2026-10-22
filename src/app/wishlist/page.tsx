@@ -1,8 +1,25 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function Wishlist() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      (window as any).handleWishlistBack = () => {
+        if (window.history.length > 1) {
+          router.back();
+        } else {
+          router.push('/');
+        }
+      };
+      (window as any).handleWishlistNav = (path: string) => {
+        router.push(path);
+      };
+    }
+  }, [router]);
 
   useEffect(() => {
     // Determine loading state from localstorage immediately
@@ -206,7 +223,7 @@ export default function Wishlist() {
 
           return \`
             <article class="product-card fade-in" style="animation-delay: \${0.05 * (idx + 1)}s">
-              <div class="product-image-wrap" onclick="window.location.href='\${meta.link}'" style="cursor:pointer; position:relative; overflow:hidden;">
+              <div class="product-image-wrap" onclick="window.handleWishlistNav ? window.handleWishlistNav('\${meta.link}') : (window.location.href='\${meta.link}')" style="cursor:pointer; position:relative; overflow:hidden;">
                 \${meta.coverImage
                   ? '<img src="' + meta.coverImage + '" alt="' + meta.name + '" class="product-image" style="width:100%; height:100%; object-fit:cover; position:absolute; top:0; left:0; border-radius:inherit;" />'
                   : '<div class="product-placeholder">' + meta.emoji + '</div>'
@@ -219,11 +236,11 @@ export default function Wishlist() {
                 </button>
               </div>
               <div class="product-info">
-                <div class="product-name" onclick="window.location.href='\${meta.link}'" style="cursor:pointer;">\${meta.name}</div>
-                <div class="product-desc" onclick="window.location.href='\${meta.link}'" style="cursor:pointer;">\${meta.desc}</div>
+                <div class="product-name" onclick="window.handleWishlistNav ? window.handleWishlistNav('\${meta.link}') : (window.location.href='\${meta.link}')" style="cursor:pointer;">\${meta.name}</div>
+                <div class="product-desc" onclick="window.handleWishlistNav ? window.handleWishlistNav('\${meta.link}') : (window.location.href='\${meta.link}')" style="cursor:pointer;">\${meta.desc}</div>
                 <div class="product-footer">
                   <div class="product-price">\${meta.price} <span>บาท</span></div>
-                  <button class="add-cart-btn" onclick="window.location.href='\${meta.link}'" aria-label="เพิ่มในตะกร้า">
+                  <button class="add-cart-btn" onclick="window.handleWishlistNav ? window.handleWishlistNav('\${meta.link}') : (window.location.href='\${meta.link}')" aria-label="เพิ่มในตะกร้า">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
                       <g stroke="white" stroke-width="2">
                         <path stroke-linejoin="round"
@@ -258,12 +275,12 @@ export default function Wishlist() {
     <!-- Navbar -->
     <nav class="navbar">
       <div class="navbar-inner">
-        <button class="back-btn-circle" onclick="window.history.length > 1 ? window.history.back() : window.location.href='/'">
+        <button class="back-btn-circle" onclick="window.handleWishlistBack ? window.handleWishlistBack() : (window.history.length > 1 ? window.history.back() : window.location.href='/')">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
-        <a href="/" class="nav-logo" style="position: absolute; left: 50%; transform: translateX(-50%);">Wishlist</a>
+        <a href="/" class="nav-logo" onclick="event.preventDefault(); window.handleWishlistNav ? window.handleWishlistNav('/') : (window.location.href='/');" style="position: absolute; left: 50%; transform: translateX(-50%);">Wishlist</a>
       </div>
     </nav>
 
@@ -285,7 +302,7 @@ export default function Wishlist() {
         </div>
         <p class="wl-empty-title">ยังไม่มีรายการถูกใจ</p>
         <p class="wl-empty-sub">กดไอคอน ♡ ที่สินค้าที่คุณชอบเพื่อบันทึกไว้ที่นี่</p>
-        <a href="/" class="wl-shop-btn">ดูสินค้าทั้งหมด</a>
+        <a href="/" class="wl-shop-btn" onclick="event.preventDefault(); window.handleWishlistNav ? window.handleWishlistNav('/') : (window.location.href='/');">ดูสินค้าทั้งหมด</a>
       </div>
 
       <!-- Wishlist Grid -->
@@ -296,7 +313,7 @@ export default function Wishlist() {
     <!-- Bottom Tab Bar (Mobile) -->
     <div class="bottom-tab-bar" id="bottom-tab-bar">
       <div class="tab-inner">
-        <a href="/" class="tab-item" id="tab-home">
+        <a href="/" class="tab-item" id="tab-home" onclick="event.preventDefault(); window.handleWishlistNav ? window.handleWishlistNav('/') : (window.location.href='/');">
           <span class="tab-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round" class="nav-svg">
@@ -305,7 +322,7 @@ export default function Wishlist() {
           </span>
           <span class="tab-label">หน้าหลัก</span>
         </a>
-        <a href="/#categories" class="tab-item" id="tab-cat">
+        <a href="/#categories" class="tab-item" id="tab-cat" onclick="event.preventDefault(); window.handleWishlistNav ? window.handleWishlistNav('/#categories') : (window.location.href='/#categories');">
           <span class="tab-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round" class="nav-svg">
@@ -317,7 +334,7 @@ export default function Wishlist() {
           </span>
           <span class="tab-label">คอลเลกชัน</span>
         </a>
-        <a href="/#products" class="tab-item" id="tab-prod">
+        <a href="/#products" class="tab-item" id="tab-prod" onclick="event.preventDefault(); window.handleWishlistNav ? window.handleWishlistNav('/#products') : (window.location.href='/#products');">
           <span class="tab-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
               stroke-linejoin="round" class="nav-svg">

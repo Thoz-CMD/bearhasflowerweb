@@ -361,9 +361,12 @@ export default function PaymentPage() {
             )}
 
             <div className="payment-card">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px', gap: '4px' }}>
-                <span style={{ color: '#113566', fontWeight: 900, fontStyle: 'italic', fontSize: '1.4rem', fontFamily: 'Arial, sans-serif' }}>Prompt</span>
-                <span style={{ color: '#f47b20', fontWeight: 900, fontStyle: 'italic', fontSize: '1.4rem', fontFamily: 'Arial, sans-serif' }}>Pay</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
+                <img
+                  src="/images/prompt-pay-logo-1024x342.jpg"
+                  alt="PromptPay"
+                  style={{ width: '200px', height: 'auto', objectFit: 'contain', borderRadius: '4px' }}
+                />
               </div>
 
               <div className="qr-container">

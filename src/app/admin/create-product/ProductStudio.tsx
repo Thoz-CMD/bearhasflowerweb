@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { auth, db } from '@/lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
 import { checkIsAdmin } from '@/lib/admin';
@@ -13,6 +14,7 @@ type ProductStudioPageProps = {
 type ProductStudioType = 'glitter_rose' | 'velvet_flower' | 'artificial_flowers' | 'Money_Bouquet' | 'Design_flower' | 'design_flower';
 
 export function ProductStudioPage({ forceManageMode = false, initialProductType }: ProductStudioPageProps) {
+  const router = useRouter();
   const EDIT_KEY = 'bear_flower_edit_product';
   const EDIT_ID_KEY = 'bear_flower_edit_product_id';
   const EDIT_TYPE_KEY = 'bear_flower_edit_product_type';
@@ -459,6 +461,8 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
       let productReadyToShip = false;
       let productStockQuantity = '';
       let productArtificialFlowers = false;
+      let selectedFlowerTones = [];
+      let selectedPaperTones = [];
 
       let editingProductId = null;
       const EDIT_KEY = 'bear_flower_edit_product';
@@ -541,7 +545,8 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           selectedShape, selectedDecorations, selectedRibbonJfyClearVariant, selectedRibbonJfySolidVariant, selectedMessageCardVariant, basePrice,
           productName, productDesc, productBadge, productPrice,
           productCoverImage: productCoverImage.startsWith('data:') ? '' : productCoverImage,
-          productReadyToShip, productStockQuantity, productArtificialFlowers
+          productReadyToShip, productStockQuantity, productArtificialFlowers,
+          selectedFlowerTones, selectedPaperTones
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       }
@@ -564,6 +569,8 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
             productReadyToShip = Boolean(p.readyToShip);
             productStockQuantity = p.stockQuantity !== undefined ? String(p.stockQuantity) : '';
             productArtificialFlowers = Boolean(p.Artificial_flowers);
+            selectedFlowerTones = p.flowerTones || [];
+            selectedPaperTones = p.paperTones || [];
 
             const cfg = p.config || {};
             selectedQty = cfg.selectedQty || null;
@@ -613,6 +620,8 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
             productReadyToShip = Boolean(s.productReadyToShip);
             productStockQuantity = s.productStockQuantity || '';
             productArtificialFlowers = Boolean(s.productArtificialFlowers);
+            selectedFlowerTones = s.selectedFlowerTones || [];
+            selectedPaperTones = s.selectedPaperTones || [];
           } catch (err) { console.error('Failed to parse saved state', err); }
         } else {
           resetForm();
@@ -652,6 +661,8 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         productReadyToShip = false;
         productStockQuantity = '';
         productArtificialFlowers = PRODUCT_TYPE === 'artificial_flowers';
+        selectedFlowerTones = [];
+        selectedPaperTones = [];
         editingProductId = null;
         sessionStorage.removeItem(EDIT_ID_KEY);
         sessionStorage.removeItem(EDIT_KEY);
@@ -708,7 +719,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         container.innerHTML = keys.map(k => {
           const it = orderItems[k];
           return \`<span class="summary-chip">
-            <span class="chip-icon">\${it.icon}</span>
             \${it.label}
           </span>\`;
         }).join('');
@@ -1016,7 +1026,10 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           delete orderItems[2];
         } else {
           let label = '';
-          if (selectedPaper) label += ROSE_PAPERS.find(c => c.id === selectedPaper).name;
+          if (selectedPaper) {
+            const pName = ROSE_PAPERS.find(c => c.id === selectedPaper)?.name || '';
+            label += pName ? (pName.startsWith('กระดาษ') ? pName : 'กระดาษ' + pName) : '';
+          }
           if (selectedShape) {
             const sName = ROSE_SHAPES.find(c => c.id === selectedShape).name;
             label += (label ? ' · ' : '') + 'ทรง' + sName;
@@ -1054,7 +1067,22 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         if (selectedDecorations.length === 0) {
           delete orderItems[3];
         } else {
-          const names = selectedDecorations.map(id => ROSE_DECORATIONS.find(c => c.id === id).name).join(', ');
+          const names = selectedDecorations.map(id => {
+            const item = ROSE_DECORATIONS.find(c => c.id === id);
+            if (id === 'ribbon_jfy_clear') {
+              const v = RIBBON_JFY_CLEAR_VARIANTS.find(x => x.id === selectedRibbonJfyClearVariant);
+              return v ? v.label : (item?.name || id);
+            }
+            if (id === 'ribbon_jfy_solid') {
+              const v = RIBBON_JFY_SOLID_VARIANTS.find(x => x.id === selectedRibbonJfySolidVariant);
+              return v ? v.label : (item?.name || id);
+            }
+            if (id === 'message_card') {
+              const v = MESSAGE_CARD_VARIANTS.find(x => x.id === selectedMessageCardVariant);
+              return v ? ((item?.name || id) + ' (' + v.label + ')') : (item?.name || id);
+            }
+            return item?.name || id;
+          }).join(', ');
           let totalExtra = selectedDecorations.reduce((acc, id) => {
             const item = ROSE_DECORATIONS.find(c => c.id === id);
             return acc + (item ? item.price : 0);
@@ -1272,6 +1300,50 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         renderStep5();
       };
 
+      window.toggleFlowerTone = function(tone) {
+        const index = selectedFlowerTones.indexOf(tone);
+        if (index > -1) {
+          selectedFlowerTones.splice(index, 1);
+        } else {
+          selectedFlowerTones.push(tone);
+        }
+        
+        const button = document.querySelector(\`#flower-color-tones button[data-tone="\${tone}"]\`);
+        if (button) {
+          if (selectedFlowerTones.includes(tone)) {
+            button.style.border = '2px solid #8F5A6A';
+            button.style.transform = 'scale(1.08)';
+          } else {
+            button.style.border = '2px solid transparent';
+            button.style.transform = 'scale(1)';
+          }
+        }
+        
+        saveState();
+      };
+
+      window.togglePaperTone = function(tone) {
+        const index = selectedPaperTones.indexOf(tone);
+        if (index > -1) {
+          selectedPaperTones.splice(index, 1);
+        } else {
+          selectedPaperTones.push(tone);
+        }
+        
+        const button = document.querySelector(\`#paper-color-tones button[data-tone="\${tone}"]\`);
+        if (button) {
+          if (selectedPaperTones.includes(tone)) {
+            button.style.border = '2px solid #8F5A6A';
+            button.style.transform = 'scale(1.08)';
+          } else {
+            button.style.border = '2px solid transparent';
+            button.style.transform = 'scale(1)';
+          }
+        }
+        
+        saveState();
+      };
+
       function renderStep5() {
         mainBox.style.justifyContent = 'flex-start';
         mainBox.innerHTML = \`
@@ -1289,6 +1361,33 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
             <div class="form-group" style="margin-top: 15px;">
               <label style="font-weight: 600; color: var(--deep-brown); margin-bottom: 6px; display: block;">คำอธิบาย / รายละเอียดสินค้า</label>
               <textarea id="ipt-prod-desc" placeholder="เช่น ดอกกุหลาบประกายวิบวับ จัดในกล่องพรีเมียม สวยสะดุดตา..." oninput="updateProductFormState()" style="width: 100%; min-height: 80px; background: var(--glass-bg); border: 1px solid var(--glass-border); padding: 12px; border-radius: 12px; color: var(--text-color); font-size: 16px; font-family: inherit;">\${productDesc}</textarea>
+            </div>
+            
+            <div class="form-group" style="margin-top: 20px;">
+              <label style="font-weight: 600; color: var(--deep-brown); margin-bottom: 8px; display: block;">โทนสีดอกไม้</label>
+              <p style="margin: 0 0 10px; color: var(--mid-brown); font-size: 0.82rem;">เลือกโทนสีดอกไม้เพื่อให้ลูกค้าค้นหาสินค้าได้ง่ายขึ้น (เลือกได้หลายสี)</p>
+              <div style="display: flex; flex-wrap: wrap; gap: 12px;" id="flower-color-tones">
+                <button type="button" data-tone="ขาว" onclick="toggleFlowerTone('ขาว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ขาว') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFFFFF; box-shadow: 0 2px 8px rgba(0,0,0,0.1); outline: 2px solid #e0e0e0; outline-offset: -2px; transform: \${selectedFlowerTones.includes('ขาว') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="ชมพู" onclick="toggleFlowerTone('ชมพู')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ชมพู') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFB6C1; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('ชมพู') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="แดง" onclick="toggleFlowerTone('แดง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('แดง') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #DC143C; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('แดง') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="ฟ้า" onclick="toggleFlowerTone('ฟ้า')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ฟ้า') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #87CEEB; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('ฟ้า') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="ม่วง" onclick="toggleFlowerTone('ม่วง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ม่วง') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #9370DB; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('ม่วง') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="ส้ม" onclick="toggleFlowerTone('ส้ม')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ส้ม') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FF8C00; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('ส้ม') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="เหลือง" onclick="toggleFlowerTone('เหลือง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('เหลือง') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFD700; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('เหลือง') ? 'scale(1.08)' : 'scale(1)'};"></button>
+              </div>
+            </div>
+            
+            <div class="form-group" style="margin-top: 20px;">
+              <label style="font-weight: 600; color: var(--deep-brown); margin-bottom: 8px; display: block;">โทนสีกระดาษ</label>
+              <p style="margin: 0 0 10px; color: var(--mid-brown); font-size: 0.82rem;">เลือกโทนสีกระดาษห่อเพื่อให้ลูกค้าค้นหาสินค้าได้ง่ายขึ้น (เลือกได้หลายสี)</p>
+              <div style="display: flex; flex-wrap: wrap; gap: 12px;" id="paper-color-tones">
+                <button type="button" data-tone="ขาว" onclick="togglePaperTone('ขาว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('ขาว') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFFFFF; box-shadow: 0 2px 8px rgba(0,0,0,0.1); outline: 2px solid #e0e0e0; outline-offset: -2px; transform: \${selectedPaperTones.includes('ขาว') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="ดำ" onclick="togglePaperTone('ดำ')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('ดำ') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #000000; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('ดำ') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="น้ำตาล" onclick="togglePaperTone('น้ำตาล')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('น้ำตาล') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #8B4513; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('น้ำตาล') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="ชมพู" onclick="togglePaperTone('ชมพู')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('ชมพู') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFB6C1; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('ชมพู') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="น้ำเงิน" onclick="togglePaperTone('น้ำเงิน')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('น้ำเงิน') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #4169E1; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('น้ำเงิน') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="เขียว" onclick="togglePaperTone('เขียว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('เขียว') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #32CD32; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('เขียว') ? 'scale(1.08)' : 'scale(1)'};"></button>
+              </div>
             </div>
             
             <div class="form-group" style="margin-top: 15px;">
@@ -1543,6 +1642,8 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
             stockQuantity: productReadyToShip ? parseInt(productStockQuantity, 10) : 0,
             soldOut: productReadyToShip ? parseInt(productStockQuantity, 10) <= 0 : false,
             Artificial_flowers: isReference ? false : productArtificialFlowers,
+            flowerTones: selectedFlowerTones,
+            paperTones: selectedPaperTones,
             config: {
               selectedQty,
               selectedColors,
@@ -1675,7 +1776,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
   if (loading) {
     return (
       <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fffafb' }}>
-        <div style={{ color: '#db8a9e', fontSize: '1.2rem', fontFamily: 'serif', fontStyle: 'italic' }}>ระบบจัดการสินค้าหลังบ้าน...</div>
+        <div style={{ color: '#db8a9e', fontSize: '1.2rem', fontFamily: 'serif', fontStyle: 'italic' }}>ระบบสร้างสินค้าหลังบ้าน...</div>
       </div>
     );
   }
@@ -1687,7 +1788,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           <div style={{ fontSize: '3rem', marginBottom: '20px' }}>🔒</div>
           <h2 style={{ color: '#5c4738', marginBottom: '10px' }}>ไม่ได้รับอนุญาตให้เข้าถึง</h2>
           <p style={{ color: '#a08a8e', fontSize: '0.95rem', marginBottom: '25px' }}>ขออภัย หน้าเว็บส่วนนี้จำกัดการเข้าถึงเฉพาะผู้ดูแลระบบที่มีสิทธิ์เท่านั้น</p>
-          <button style={{ background: '#db8a9e', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '12px', cursor: 'pointer', fontWeight: 600 }} onClick={() => window.location.href = '/'}>
+          <button style={{ background: '#db8a9e', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '12px', cursor: 'pointer', fontWeight: 600 }} onClick={() => router.push('/')}>
             กลับไปหน้าหลัก
           </button>
         </div>
@@ -1989,7 +2090,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           font-size: 0.85rem;
           font-weight: 700;
           padding: 8px 24px;
-          border-radius: 50px;
+          border-radius: 12px;
         }
         .option-badge.active {
           background: var(--rose-gold);
@@ -2229,7 +2330,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           {viewMode !== 'manage' ? (
             <div className="admin-page-header">
               <div className="admin-page-title-block">
-                <h1 className="admin-page-title">จัดการสินค้า</h1>
+                <h1 className="admin-page-title">สร้างสินค้า</h1>
                 <p className="admin-page-subtitle">
                   สร้างสินค้าใหม่หรือเลือก workflow ที่ต้องการ
                 </p>
@@ -2383,7 +2484,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           <div class="page-wrap" style="padding-top: 20px; padding-left: 0; padding-right: 0;">
 
             <!-- Stepper -->
-            <div class="stepper-outer">
+            <div class="stepper-outer" style="${selectedType !== 'glitter_rose' ? 'display: none;' : ''}">
               <div class="stepper-container" id="stepper">
                 <div class="stepper-line"></div>
                 <div class="step active" data-step="1" style="${selectedType === 'velvet_flower' || selectedType === 'artificial_flowers' || selectedType === 'Design_flower' || selectedType === 'design_flower' ? 'display: none;' : ''}">
@@ -2410,7 +2511,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
             </div>
 
             <!-- Elements Chosen Summary -->
-            <div class="order-summary" id="order-summary">
+            <div class="order-summary" id="order-summary" style="${selectedType !== 'glitter_rose' ? 'display: none;' : ''}">
               <span class="summary-label">องค์ประกอบช่อดอกไม้ที่กำหนด</span>
               <div class="summary-chips" id="summary-chips">
                 <span class="summary-empty">ยังไม่ได้เลือกองค์ประกอบสินค้า...</span>

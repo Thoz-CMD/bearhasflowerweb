@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { db, auth } from '@/lib/firebase';
 import {
   collection,
@@ -75,12 +76,12 @@ const MESSAGE_CARD_VARIANTS_MAP: Record<string, string> = {
 const getDecorationLabel = (id: string, config: any) => {
   const name = ROSE_DECORATIONS_MAP[id] || id;
   if (id === 'ribbon_jfy_clear') {
-    const variant = RIBBON_JFY_CLEAR_VARIANTS_MAP[config?.selectedRibbonJfyClearVariant] || '';
-    return variant ? `${name} (${variant})` : name;
+    const variant = RIBBON_JFY_CLEAR_VARIANTS_MAP[config?.selectedRibbonJfyClearVariant || config?.selectedRibbonJfyVariant] || '';
+    return variant || name;
   }
   if (id === 'ribbon_jfy_solid') {
-    const variant = RIBBON_JFY_SOLID_VARIANTS_MAP[config?.selectedRibbonJfySolidVariant] || '';
-    return variant ? `${name} (${variant})` : name;
+    const variant = RIBBON_JFY_SOLID_VARIANTS_MAP[config?.selectedRibbonJfySolidVariant || config?.selectedRibbonJfyVariant] || '';
+    return variant || name;
   }
   if (id === 'message_card') {
     const variant = MESSAGE_CARD_VARIANTS_MAP[config?.selectedMessageCardVariant] || '';
@@ -285,6 +286,7 @@ const BasketIcon = ({ colors = [], size = 46 }: { colors: string[], size?: numbe
 };
 
 export default function CartPage() {
+  const router = useRouter();
   const { isClosed: isStoreClosedNow, toast: storeClosedToast } = useStoreHours();
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
@@ -382,17 +384,17 @@ export default function CartPage() {
       localStorage.setItem('bear_flower_v1', JSON.stringify(item.config));
       localStorage.setItem('editing_cart_id', item.id);
       const presetId = item.config?.presetId || item.presetId;
-      window.location.href = presetId ? `/glitter_rose?edit=true&preset=${presetId}` : '/glitter_rose?edit=true';
+      router.push(presetId ? `/glitter_rose?edit=true&preset=${presetId}` : '/glitter_rose?edit=true');
     } else if (item.type === 'velvet_flower' && item.config) {
       localStorage.setItem('bear_flower_velvet_v1', JSON.stringify(item.config));
       localStorage.setItem('editing_cart_id', item.id);
       const presetId = item.config?.presetId || item.presetId;
-      window.location.href = presetId ? `/velvet_wire?edit=true&preset=${presetId}` : '/velvet_wire?edit=true';
+      router.push(presetId ? `/velvet_wire?edit=true&preset=${presetId}` : '/velvet_wire?edit=true');
     } else if (item.type === 'artificial_flowers' && item.config) {
       localStorage.setItem('bear_flower_artificial_v1', JSON.stringify(item.config));
       localStorage.setItem('editing_cart_id', item.id);
       const presetId = item.config?.presetId || item.presetId;
-      window.location.href = presetId ? `/artificial_flowers?edit=true&preset=${presetId}` : '/artificial_flowers?edit=true';
+      router.push(presetId ? `/artificial_flowers?edit=true&preset=${presetId}` : '/artificial_flowers?edit=true');
     }
   };
 
@@ -406,7 +408,7 @@ export default function CartPage() {
       window.alert(storeClosedToast || STORE_CLOSED_TOAST);
       return;
     }
-    window.location.href = '/checkout';
+    router.push('/checkout');
   };
 
   const updateStatus = async (orderId: string, newStatus: string) => {
@@ -774,7 +776,7 @@ export default function CartPage() {
 
       <nav className="cart-nav">
         <div className="navbar-inner">
-          <button className="back-btn" onClick={() => window.location.href = '/'}>
+          <button className="back-btn" onClick={() => router.push('/')} aria-label="กลับหน้าหลัก">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M15 18l-6-6 6-6" />
             </svg>
@@ -1017,7 +1019,7 @@ export default function CartPage() {
                                 </span>
                                 {order.status === 'shipping' && ((order.total || 0) - (order.depositPaid || 0) > 0) && (
                                   <button
-                                    onClick={(e) => { e.stopPropagation(); window.location.href = `/payment?orderId=${order.id}`; }}
+                                    onClick={(e) => { e.stopPropagation(); router.push(`/payment?orderId=${order.id}`); }}
                                     style={{
                                       padding: '8px 16px',
                                       background: '#db8a9e',
