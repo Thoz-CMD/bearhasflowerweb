@@ -1028,8 +1028,38 @@ body::before {
 }
 
 .color-tone-option.active {
-  border-color: var(--rose-gold);
-  box-shadow: 0 0 0 3px rgba(219, 138, 158, 0.2);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.48), 0 0 0 2px #fff, 0 0 0 4px #1f1f1f;
+  opacity: 0.78;
+}
+
+.tone-swatch {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.tone-swatch.tone-selected {
+  border-color: transparent !important;
+  box-shadow: inset 0 0 0 100px rgba(0, 0, 0, 0.48), 0 0 0 2px #fff, 0 0 0 4px #1f1f1f;
+  opacity: 0.78;
+}
+
+.product-rec-pill {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(245, 179, 1, 0.94);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  z-index: 9;
+  pointer-events: none;
 }
 
 .filter-hint {

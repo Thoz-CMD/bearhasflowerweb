@@ -889,6 +889,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
               : `<div class="product-placeholder">🌹</div>`
             }
               <span class="${badgeClass}">${badgeText}</span>
+              ${p.isRecommended ? `<span class="product-rec-pill">★ แนะนำ</span>` : ''}
               <button class="product-wishlist" aria-label="บันทึก" style="z-index: 10; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 8px; border-radius: 20px; width: auto; height: 30px; ${existsInWishlist ? 'color:#e05c7a; border-color:#e05c7a;' : ''}">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" ${existsInWishlist ? 'fill="#e05c7a"' : ''} stroke-linejoin="round" />
@@ -1103,6 +1104,10 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
             return matchType && matchPrice && matchShipping && matchColorTone;
           })
           .sort((a: any, b: any) => {
+            const recA = a.isRecommended ? 1 : 0;
+            const recB = b.isRecommended ? 1 : 0;
+            if (recA !== recB) return recB - recA;
+
             if (productState.filters.sort === 'likes') {
               const likesDiff = Number(b._likesValue ?? b.likes ?? 0) - Number(a._likesValue ?? a.likes ?? 0);
               if (likesDiff !== 0) return likesDiff;
@@ -2104,6 +2109,8 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
               <button type="button" class="color-tone-option" data-color-tone="ม่วง" data-color-category="flower" onclick="toggleColorToneFilter('ม่วง', 'flower')" aria-label="โทนสีม่วง" style="background: #9370DB;"></button>
               <button type="button" class="color-tone-option" data-color-tone="ส้ม" data-color-category="flower" onclick="toggleColorToneFilter('ส้ม', 'flower')" aria-label="โทนสีส้ม" style="background: #FF8C00;"></button>
               <button type="button" class="color-tone-option" data-color-tone="เหลือง" data-color-category="flower" onclick="toggleColorToneFilter('เหลือง', 'flower')" aria-label="โทนสีเหลือง" style="background: #FFD700;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="เขียว" data-color-category="flower" onclick="toggleColorToneFilter('เขียว', 'flower')" aria-label="โทนสีเขียว" style="background: #32CD32;"></button>
+              <button type="button" class="color-tone-option" data-color-tone="ครีม" data-color-category="flower" onclick="toggleColorToneFilter('ครีม', 'flower')" aria-label="โทนสีครีม" style="background: #FFFDD0; border: 2px solid #e6dec3;"></button>
             </div>
             
             <div class="filter-label-row" style="margin-top: 20px; margin-bottom: 8px;">

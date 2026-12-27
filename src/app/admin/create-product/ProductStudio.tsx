@@ -120,6 +120,31 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
   });
   const [manageProducts, setManageProducts] = useState<any[]>([]);
   const [manageLoading, setManageLoading] = useState(false);
+  const [manageCategoryFilter, setManageCategoryFilter] = useState<string>('all');
+
+  const manageCategoryOptions = [
+    { key: 'all', label: 'ทั้งหมด' },
+    { key: 'recommended', label: 'สินค้าแนะนำ' },
+    { key: 'glitter_rose', label: 'กุหลาบกลิตเตอร์' },
+    { key: 'velvet_flower', label: 'ดอกไม้ลวดกำมะหยี่' },
+    { key: 'artificial_flowers', label: 'ดอกไม้ประดิษฐ์' },
+    { key: 'Money_Bouquet', label: 'ดอกไม้ธนบัตร' },
+    { key: 'Design_flower', label: 'ช่อตาม Reference' },
+  ];
+
+  const manageRecommendedCount = manageProducts.filter((product) => Boolean(product.isRecommended)).length;
+
+  const manageCategoryCounts = manageProducts.reduce<Record<string, number>>((acc, product) => {
+    const key = detectProductStudioType(product);
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, { recommended: manageRecommendedCount });
+
+  const filteredManageProducts = manageCategoryFilter === 'all'
+    ? manageProducts
+    : manageCategoryFilter === 'recommended'
+      ? manageProducts.filter((product) => Boolean(product.isRecommended))
+      : manageProducts.filter((product) => detectProductStudioType(product) === manageCategoryFilter);
 
   useEffect(() => {
     if (forceManageMode) {
@@ -1310,13 +1335,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         
         const button = document.querySelector(\`#flower-color-tones button[data-tone="\${tone}"]\`);
         if (button) {
-          if (selectedFlowerTones.includes(tone)) {
-            button.style.border = '2px solid #8F5A6A';
-            button.style.transform = 'scale(1.08)';
-          } else {
-            button.style.border = '2px solid transparent';
-            button.style.transform = 'scale(1)';
-          }
+          button.classList.toggle('tone-selected', selectedFlowerTones.includes(tone));
         }
         
         saveState();
@@ -1332,13 +1351,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         
         const button = document.querySelector(\`#paper-color-tones button[data-tone="\${tone}"]\`);
         if (button) {
-          if (selectedPaperTones.includes(tone)) {
-            button.style.border = '2px solid #8F5A6A';
-            button.style.transform = 'scale(1.08)';
-          } else {
-            button.style.border = '2px solid transparent';
-            button.style.transform = 'scale(1)';
-          }
+          button.classList.toggle('tone-selected', selectedPaperTones.includes(tone));
         }
         
         saveState();
@@ -1367,13 +1380,15 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
               <label style="font-weight: 600; color: var(--deep-brown); margin-bottom: 8px; display: block;">โทนสีดอกไม้</label>
               <p style="margin: 0 0 10px; color: var(--mid-brown); font-size: 0.82rem;">เลือกโทนสีดอกไม้เพื่อให้ลูกค้าค้นหาสินค้าได้ง่ายขึ้น (เลือกได้หลายสี)</p>
               <div style="display: flex; flex-wrap: wrap; gap: 12px;" id="flower-color-tones">
-                <button type="button" data-tone="ขาว" onclick="toggleFlowerTone('ขาว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ขาว') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFFFFF; box-shadow: 0 2px 8px rgba(0,0,0,0.1); outline: 2px solid #e0e0e0; outline-offset: -2px; transform: \${selectedFlowerTones.includes('ขาว') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="ชมพู" onclick="toggleFlowerTone('ชมพู')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ชมพู') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFB6C1; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('ชมพู') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="แดง" onclick="toggleFlowerTone('แดง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('แดง') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #DC143C; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('แดง') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="ฟ้า" onclick="toggleFlowerTone('ฟ้า')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ฟ้า') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #87CEEB; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('ฟ้า') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="ม่วง" onclick="toggleFlowerTone('ม่วง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ม่วง') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #9370DB; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('ม่วง') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="ส้ม" onclick="toggleFlowerTone('ส้ม')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('ส้ม') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FF8C00; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('ส้ม') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="เหลือง" onclick="toggleFlowerTone('เหลือง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedFlowerTones.includes('เหลือง') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFD700; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedFlowerTones.includes('เหลือง') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="ขาว" class="tone-swatch \${selectedFlowerTones.includes('ขาว') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('ขาว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid #e0e0e0; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFFFFF;"></button>
+                <button type="button" data-tone="ชมพู" class="tone-swatch \${selectedFlowerTones.includes('ชมพู') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('ชมพู')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFB6C1;"></button>
+                <button type="button" data-tone="แดง" class="tone-swatch \${selectedFlowerTones.includes('แดง') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('แดง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #DC143C;"></button>
+                <button type="button" data-tone="ฟ้า" class="tone-swatch \${selectedFlowerTones.includes('ฟ้า') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('ฟ้า')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #87CEEB;"></button>
+                <button type="button" data-tone="ม่วง" class="tone-swatch \${selectedFlowerTones.includes('ม่วง') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('ม่วง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #9370DB;"></button>
+                <button type="button" data-tone="ส้ม" class="tone-swatch \${selectedFlowerTones.includes('ส้ม') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('ส้ม')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #FF8C00;"></button>
+                <button type="button" data-tone="เหลือง" class="tone-swatch \${selectedFlowerTones.includes('เหลือง') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('เหลือง')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFD700;"></button>
+                <button type="button" data-tone="เขียว" class="tone-swatch \${selectedFlowerTones.includes('เขียว') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('เขียว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #32CD32;"></button>
+                <button type="button" data-tone="ครีม" class="tone-swatch \${selectedFlowerTones.includes('ครีม') ? 'tone-selected' : ''}" onclick="toggleFlowerTone('ครีม')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid #e6dec3; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFFDD0;"></button>
               </div>
             </div>
             
@@ -1381,12 +1396,12 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
               <label style="font-weight: 600; color: var(--deep-brown); margin-bottom: 8px; display: block;">โทนสีกระดาษ</label>
               <p style="margin: 0 0 10px; color: var(--mid-brown); font-size: 0.82rem;">เลือกโทนสีกระดาษห่อเพื่อให้ลูกค้าค้นหาสินค้าได้ง่ายขึ้น (เลือกได้หลายสี)</p>
               <div style="display: flex; flex-wrap: wrap; gap: 12px;" id="paper-color-tones">
-                <button type="button" data-tone="ขาว" onclick="togglePaperTone('ขาว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('ขาว') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFFFFF; box-shadow: 0 2px 8px rgba(0,0,0,0.1); outline: 2px solid #e0e0e0; outline-offset: -2px; transform: \${selectedPaperTones.includes('ขาว') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="ดำ" onclick="togglePaperTone('ดำ')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('ดำ') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #000000; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('ดำ') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="น้ำตาล" onclick="togglePaperTone('น้ำตาล')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('น้ำตาล') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #8B4513; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('น้ำตาล') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="ชมพู" onclick="togglePaperTone('ชมพู')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('ชมพู') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFB6C1; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('ชมพู') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="น้ำเงิน" onclick="togglePaperTone('น้ำเงิน')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('น้ำเงิน') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #4169E1; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('น้ำเงิน') ? 'scale(1.08)' : 'scale(1)'};"></button>
-                <button type="button" data-tone="เขียว" onclick="togglePaperTone('เขียว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid \${selectedPaperTones.includes('เขียว') ? '#8F5A6A' : 'transparent'}; cursor: pointer; transition: all 0.2s; padding: 0; background: #32CD32; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transform: \${selectedPaperTones.includes('เขียว') ? 'scale(1.08)' : 'scale(1)'};"></button>
+                <button type="button" data-tone="ขาว" class="tone-swatch \${selectedPaperTones.includes('ขาว') ? 'tone-selected' : ''}" onclick="togglePaperTone('ขาว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid #e0e0e0; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFFFFF;"></button>
+                <button type="button" data-tone="ดำ" class="tone-swatch \${selectedPaperTones.includes('ดำ') ? 'tone-selected' : ''}" onclick="togglePaperTone('ดำ')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #000000;"></button>
+                <button type="button" data-tone="น้ำตาล" class="tone-swatch \${selectedPaperTones.includes('น้ำตาล') ? 'tone-selected' : ''}" onclick="togglePaperTone('น้ำตาล')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #8B4513;"></button>
+                <button type="button" data-tone="ชมพู" class="tone-swatch \${selectedPaperTones.includes('ชมพู') ? 'tone-selected' : ''}" onclick="togglePaperTone('ชมพู')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #FFB6C1;"></button>
+                <button type="button" data-tone="น้ำเงิน" class="tone-swatch \${selectedPaperTones.includes('น้ำเงิน') ? 'tone-selected' : ''}" onclick="togglePaperTone('น้ำเงิน')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #4169E1;"></button>
+                <button type="button" data-tone="เขียว" class="tone-swatch \${selectedPaperTones.includes('เขียว') ? 'tone-selected' : ''}" onclick="togglePaperTone('เขียว')" style="width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.2s; padding: 0; background: #32CD32;"></button>
               </div>
             </div>
             
@@ -1864,6 +1879,29 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
     window.location.assign(`/admin/create-product/${productType}?edit=true`);
   };
 
+  const handleToggleRecommended = async (product: any) => {
+    const nextValue = !Boolean(product?.isRecommended);
+    // Optimistic update
+    setManageProducts((prev) =>
+      prev.map((item) => (item.id === product.id ? { ...item, isRecommended: nextValue } : item))
+    );
+    try {
+      await updateDoc(doc(db, 'products', product.id), {
+        isRecommended: nextValue,
+      });
+    } catch (e) {
+      console.error('Failed to update recommended status:', e);
+      // Rollback on failure
+      setManageProducts((prev) =>
+        prev.map((item) => (item.id === product.id ? { ...item, isRecommended: !nextValue } : item))
+      );
+      const alertFn = (window as any).showBeautifulAlert;
+      if (alertFn) {
+        alertFn('ไม่สามารถอัปเดตสถานะสินค้าแนะนำได้', 'error', 'เกิดข้อผิดพลาด');
+      }
+    }
+  };
+
   const handleManageDelete = async (productId: string) => {
     if (typeof window === 'undefined') return;
     const confirmFn = (window as any).showBeautifulConfirm;
@@ -2191,6 +2229,71 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           color: var(--text-muted);
           margin-bottom: 20px;
         }
+        .manage-category-bar {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin: 14px 0 18px;
+        }
+        .manage-category-chip {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 8px 16px;
+          border-radius: 999px;
+          border: 1.5px solid rgba(219, 138, 158, 0.25);
+          background: #fff;
+          color: var(--deep-brown);
+          font-family: 'Noto Sans Thai', sans-serif;
+          font-size: 0.88rem;
+          font-weight: 500;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: all 0.2s ease;
+        }
+        .manage-category-chip:hover {
+          border-color: var(--rose-gold);
+          background: #fff6f8;
+        }
+        .manage-category-chip.active {
+          background: var(--rose-gold);
+          border-color: var(--rose-gold);
+          color: #fff;
+          box-shadow: 0 6px 16px rgba(219, 138, 158, 0.28);
+        }
+        .manage-category-chip-count {
+          font-size: 0.76rem;
+          font-weight: 600;
+          padding: 1px 7px;
+          border-radius: 999px;
+          background: rgba(219, 138, 158, 0.14);
+          color: var(--mid-brown);
+        }
+        .manage-category-chip.active .manage-category-chip-count {
+          background: rgba(255, 255, 255, 0.25);
+          color: #fff;
+        }
+        .manage-empty {
+          padding: 40px 20px;
+          text-align: center;
+          color: var(--text-muted);
+          background: #fff;
+          border-radius: 20px;
+          border: 1.5px dashed rgba(219, 138, 158, 0.25);
+        }
+        @media (max-width: 767px) {
+          .manage-category-bar {
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            padding-bottom: 4px;
+            -webkit-overflow-scrolling: touch;
+          }
+          .manage-category-chip {
+            flex-shrink: 0;
+            padding: 7px 14px;
+            font-size: 0.82rem;
+          }
+        }
         .manage-loading {
           padding: 30px 0;
           text-align: center;
@@ -2307,6 +2410,35 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         .manage-actions .admin-btn.share:hover {
           background: #eaf4ff;
         }
+        .manage-actions .admin-btn.recommend {
+          border-color: rgba(217, 155, 38, 0.35);
+          color: #b57b10;
+          background: #fffdf5;
+        }
+        .manage-actions .admin-btn.recommend:hover {
+          background: #fff6db;
+        }
+        .manage-actions .admin-btn.recommend.active {
+          border-color: #d99b26;
+          background: #f5b301;
+          color: #fff;
+        }
+        .manage-rec-pill {
+          position: absolute;
+          bottom: 10px;
+          left: 10px;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          padding: 4px 10px;
+          border-radius: 999px;
+          background: rgba(245, 179, 1, 0.94);
+          color: #fff;
+          font-size: 0.72rem;
+          font-weight: 700;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+          z-index: 2;
+        }
         @media (max-width: 600px) {
           .manage-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2372,13 +2504,39 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                 </div>
               </div>
 
-              <div className="manage-count">ทั้งหมด {manageProducts.length} รายการ</div>
+              <div className="manage-category-bar" role="tablist" aria-label="เลือกหมวดหมู่สินค้า">
+                {manageCategoryOptions.map((cat) => {
+                  const count = cat.key === 'all' ? manageProducts.length : (manageCategoryCounts[cat.key] || 0);
+                  const isActive = manageCategoryFilter === cat.key;
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={`manage-category-chip ${isActive ? 'active' : ''}`}
+                      onClick={() => setManageCategoryFilter(cat.key)}
+                    >
+                      <span>{cat.label}</span>
+                      <span className="manage-category-chip-count">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="manage-count">
+                {manageCategoryFilter === 'all'
+                  ? `ทั้งหมด ${manageProducts.length} รายการ`
+                  : `แสดง ${filteredManageProducts.length} จาก ${manageProducts.length} รายการ`}
+              </div>
 
               {manageLoading ? (
                 <div className="manage-loading">กำลังโหลดสินค้า...</div>
+              ) : filteredManageProducts.length === 0 ? (
+                <div className="manage-empty">ยังไม่มีสินค้าในหมวดหมู่นี้</div>
               ) : (
                 <div className="manage-grid">
-                  {manageProducts.map((product) => (
+                  {filteredManageProducts.map((product) => (
                     <article className="manage-card" key={product.id}>
                       <div className="manage-image">
                         {product.coverImage ? (
@@ -2387,6 +2545,7 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                           <div className="manage-placeholder">🌹</div>
                         )}
                         {product.badge ? <span className={`manage-badge ${product.badge.includes('พร้อมส่ง') ? 'manage-badge-ready' : ''}`}>{product.badge}</span> : null}
+                        {product.isRecommended ? <span className="manage-rec-pill">★ แนะนำ</span> : null}
 
                       </div>
                       <div className="manage-info">
@@ -2397,6 +2556,17 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                             {formatPrice(product.price)} <span>บาท</span>
                           </div>
                           <div className="manage-actions">
+                            <button
+                              className={`admin-btn recommend ${product.isRecommended ? 'active' : ''}`}
+                              type="button"
+                              aria-label={product.isRecommended ? 'ยกเลิกสินค้าแนะนำ' : 'ตั้งเป็นสินค้าแนะนำ'}
+                              title={product.isRecommended ? 'ยกเลิกสินค้าแนะนำ' : 'ตั้งเป็นสินค้าแนะนำ'}
+                              onClick={() => handleToggleRecommended(product)}
+                            >
+                              <svg viewBox="0 0 24 24" fill={product.isRecommended ? 'currentColor' : 'none'} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                              </svg>
+                            </button>
                             <button className="admin-btn share" type="button" aria-label="แชร์สินค้า" title="แชร์สินค้า" onClick={() => handleShareProduct(product)}>
                               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                 <circle cx="18" cy="5" r="3" />
@@ -2530,19 +2700,16 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
               </div>
             </div>
 
+            <!-- Main Interactive Selector Box -->
+            <div class="main-box" id="main-box" style="margin-bottom: 24px;"></div>
+
             <!-- Selection Control Bar -->
-            <div class="selection-bar">
-              <div class="bar-step-info">
-                ราคาอ้างอิงวัสดุ: <strong id="desktop-price-val" style="color: var(--rose-gold); font-size: 1.4rem;">0</strong> บาท
-              </div>
+            <div class="selection-bar" style="justify-content: flex-end; margin-bottom: 40px;">
               <div class="btn-group">
                 <button class="btn-back" id="btn-prev-step" onclick="prevStep()">ก่อนหน้า</button>
                 <button class="btn-next" id="btn-next-step" onclick="nextStep()">ถัดไป</button>
               </div>
             </div>
-
-            <!-- Main Interactive Selector Box -->
-            <div class="main-box" id="main-box" style="margin-bottom: 40px;"></div>
 
           </div><!-- /.page-wrap -->
 

@@ -47,7 +47,7 @@ async function getSSRProducts(): Promise<any[]> {
   try {
     const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'bearhasflower';
     const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || 'AIzaSyCDJdBc2FkZTwsQw_gy7sBKRD056IgkM34';
-    const requiredFields = ['name', 'price', 'description', 'type', 'createdAt', 'likes', 'badge', 'readyToShip', 'stockQuantity', 'soldOut', 'coverImage', 'isReference', 'hideFromHome', 'category'];
+    const requiredFields = ['name', 'price', 'description', 'type', 'createdAt', 'likes', 'badge', 'readyToShip', 'stockQuantity', 'soldOut', 'coverImage', 'isReference', 'hideFromHome', 'category', 'isRecommended'];
     const maskQuery = requiredFields.map((f) => `mask.fieldPaths=${f}`).join('&');
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/products?key=${apiKey}&pageSize=24&${maskQuery}`;
 
@@ -86,8 +86,11 @@ export default async function HomePage() {
     const products = await getSSRProducts();
     const visibleProducts = products.filter((p: any) => !isReferenceProduct(p));
 
-    // Sort by createdAt desc
+    // Sort recommended first, then createdAt desc
     visibleProducts.sort((a, b) => {
+      const recA = a.isRecommended ? 1 : 0;
+      const recB = b.isRecommended ? 1 : 0;
+      if (recA !== recB) return recB - recA;
       const timeA = typeof a.createdAt === 'number' ? a.createdAt : new Date(a.createdAt || 0).getTime();
       const timeB = typeof b.createdAt === 'number' ? b.createdAt : new Date(b.createdAt || 0).getTime();
       return (timeB || 0) - (timeA || 0);
@@ -138,6 +141,7 @@ export default async function HomePage() {
               : `<div class="product-placeholder">🌹</div>`
             }
             <span class="${badgeClass}">${badgeText}</span>
+            ${p.isRecommended ? `<span class="product-rec-pill">★ แนะนำ</span>` : ''}
             <button class="product-wishlist" aria-label="บันทึก" style="z-index: 10; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 8px; border-radius: 20px; width: auto; height: 30px;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" stroke-linejoin="round" />
