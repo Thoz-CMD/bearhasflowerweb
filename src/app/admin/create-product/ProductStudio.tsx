@@ -2442,7 +2442,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/กุหลาบกลิดเตอร์.webp" alt="ช่อดอกกุหลาบกลิตเตอร์" />
                     <div className="reference-option-overlay">ช่อดอกกุหลาบ<br />กลิตเตอร์</div>
                   </div>
-                  <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
 
                 <div className="option-card" onClick={() => {
@@ -2454,7 +2453,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/ดอกไม้ลวดกำมะหยี่.webp" alt="ดอกไม้ลวดกำมะหยี่" />
                     <div className="reference-option-overlay">ดอกไม้ลวด<br />กำมะหยี่</div>
                   </div>
-                  <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
 
                 <div className="option-card" onClick={() => {
@@ -2466,7 +2464,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/ดอกไม้ประดิษฐ์.webp" alt="ดอกไม้ประดิษฐ์" />
                     <div className="reference-option-overlay">ดอกไม้<br />ประดิษฐ์</div>
                   </div>
-                  <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
 
                 <div
@@ -2478,7 +2475,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/ดอกไม้ธนบัตร.jpg" alt="ดอกไม้ธนบัตร" />
                     <div className="reference-option-overlay">ดอกไม้ธนบัตร</div>
                   </div>
-                  <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
 
                 <div
@@ -2490,7 +2486,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/Reference.jpg" alt="ออกแบบช่อดอกไม้ตาม Reference" />
                     <div className="reference-option-overlay">ออกแบบช่อดอกไม้<br />ตาม Reference</div>
                   </div>
-                  <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
               </div>
             </div>
