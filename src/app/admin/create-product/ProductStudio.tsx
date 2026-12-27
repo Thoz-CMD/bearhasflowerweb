@@ -1982,9 +1982,9 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         }
 
         .option-select-screen {
-          max-width: 1400px;
-          margin: 60px auto;
-          padding: 0 20px;
+          max-width: 100%;
+          margin: 24px auto;
+          padding: 0;
           text-align: center;
         }
         .option-select-screen h2 {
@@ -2010,14 +2010,15 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         }
         @media (max-width: 600px) {
           .options-grid {
-            grid-template-columns: 1fr;
-            gap: 20px;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
           }
         }
         .option-card {
           background: #fff;
           border-radius: 24px;
-          padding: 40px 25px;
+          padding: 0;
+          overflow: hidden;
           box-shadow: 0 10px 30px rgba(219, 138, 158, 0.05);
           border: 2px solid transparent;
           cursor: pointer;
@@ -2052,9 +2053,9 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           position: relative;
           width: 100%;
           aspect-ratio: 4 / 3;
-          margin-bottom: 20px;
+          margin-bottom: 0;
           overflow: hidden;
-          border-radius: 16px;
+          border-radius: 0;
         }
         .reference-option-image .option-image {
           height: 100%;
@@ -2089,8 +2090,11 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         .option-badge {
           font-size: 0.85rem;
           font-weight: 700;
-          padding: 8px 24px;
+          padding: 10px 24px;
           border-radius: 12px;
+          margin: 16px;
+          width: calc(100% - 32px);
+          text-align: center;
         }
         .option-badge.active {
           background: var(--rose-gold);
@@ -2100,6 +2104,27 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
         .option-badge.locked {
           background: #eae1e3;
           color: #8c7b7f;
+        }
+        @media (max-width: 600px) {
+          .option-card {
+            padding: 0;
+            border-radius: 16px;
+          }
+          .reference-option-image {
+            margin-bottom: 0;
+            border-radius: 0;
+          }
+          .reference-option-overlay {
+            padding: 10px;
+            font-size: 0.85rem;
+          }
+          .option-badge {
+            font-size: 0.72rem;
+            padding: 7px 10px;
+            margin: 10px;
+            width: calc(100% - 20px);
+            text-align: center;
+          }
         }
 
         /* cover uploader styling */
@@ -2407,9 +2432,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
           ) : viewMode === 'select' ? (
             /* Screen A: Select product type */
             <div className="option-select-screen">
-              <h2>เลือกประเภทสินค้าที่ต้องการสร้าง</h2>
-              <p className="subtitle">กำหนดการสร้างช่อดอกไม้แบบสำเร็จรูปสำหรับแสดงในส่วน Our Products ของหน้าร้าน</p>
-
               <div className="options-grid">
                 <div className="option-card" onClick={() => {
                   if (typeof window !== 'undefined') {
@@ -2420,7 +2442,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/กุหลาบกลิดเตอร์.webp" alt="ช่อดอกกุหลาบกลิตเตอร์" />
                     <div className="reference-option-overlay">ช่อดอกกุหลาบ<br />กลิตเตอร์</div>
                   </div>
-                  <p>สร้างช่อดอกกุหลาบกลิตเตอร์สำเร็จรูป โดยกำหนดจำนวนกุหลาบ สีของดอกไม้ รองช่อ กระดาษห่อ ทรงห่อ และของตกแต่ง พร้อมอัปโหลดภาพหน้าปกและตั้งราคาตามต้องการ</p>
                   <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
 
@@ -2433,7 +2454,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/ดอกไม้ลวดกำมะหยี่.webp" alt="ดอกไม้ลวดกำมะหยี่" />
                     <div className="reference-option-overlay">ดอกไม้ลวด<br />กำมะหยี่</div>
                   </div>
-                  <p>สร้างสินค้ากลุ่มดอกไม้ประดิษฐ์จากลวดกำมะหยี่ เช่น ดอกทานตะวัน ทิวลิป ดอกเดซี่ และการจัดช่อตกแต่งพิเศษ</p>
                   <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
 
@@ -2446,7 +2466,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/ดอกไม้ประดิษฐ์.webp" alt="ดอกไม้ประดิษฐ์" />
                     <div className="reference-option-overlay">ดอกไม้<br />ประดิษฐ์</div>
                   </div>
-                  <p>สร้างสินค้าดอกไม้ประดิษฐ์ที่มีตัวเลือกพิเศษ "ติดเพชรดอกไม้" และ "ติดเพชรตัวอักษร" เพื่อตกแต่งเพิ่มความพิเศษให้กับช่อดอกไม้</p>
                   <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
 
@@ -2459,7 +2478,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/ดอกไม้ธนบัตร.jpg" alt="ดอกไม้ธนบัตร" />
                     <div className="reference-option-overlay">ดอกไม้ธนบัตร</div>
                   </div>
-                  <p>สร้างสินค้ากลุ่มดอกไม้ธนบัตร พร้อมกำหนดชื่อ รายละเอียด ราคา และรูปหน้าปกสินค้า</p>
                   <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
 
@@ -2472,7 +2490,6 @@ export function ProductStudioPage({ forceManageMode = false, initialProductType 
                     <img className="option-image" src="/images/Reference.jpg" alt="ออกแบบช่อดอกไม้ตาม Reference" />
                     <div className="reference-option-overlay">ออกแบบช่อดอกไม้<br />ตาม Reference</div>
                   </div>
-                  <p>สร้างสินค้าช่อดอกไม้ตาม Reference สำหรับงานสั่งทำพิเศษ พร้อมกำหนดชื่อ รายละเอียด ราคา และรูปหน้าปกสินค้า</p>
                   <span className="option-badge active">เริ่มสร้างตัวเลือกสินค้า</span>
                 </div>
               </div>

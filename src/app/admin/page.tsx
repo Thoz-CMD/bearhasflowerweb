@@ -1644,13 +1644,6 @@ function AdminPageContent() {
     .reduce((acc, e) => acc + (e.amount || 0), 0);
   const netProfit = totalSales - totalExpenses;
   const safeOrderCount = Math.max(orders.length, 1);
-  const todayLabel = new Intl.DateTimeFormat('th-TH', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(new Date());
-  const notificationCount = pendingCount;
-  const notificationLabel = notificationCount > 99 ? '99+' : String(notificationCount);
   const viewTitleMap = {
     manager: 'Dashboard',
     florist: 'ช่างจัดดอกไม้',
@@ -5535,28 +5528,6 @@ function AdminPageContent() {
             <div className="dashboard-title-block">
               <h1 className="dashboard-title">{viewTitleMap[adminViewMode]}</h1>
               <p className="dashboard-subtitle">{viewSubtitleMap[adminViewMode]}</p>
-            </div>
-
-            <div className="dashboard-header-actions">
-              <div className="header-date-chip">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M8 2v4" />
-                  <path d="M16 2v4" />
-                  <rect x="3" y="4" width="18" height="18" rx="2" />
-                  <path d="M3 10h18" />
-                </svg>
-                <span>{todayLabel}</span>
-              </div>
-
-              {adminViewMode !== 'coupon' ? (
-                <button className="header-icon-btn" type="button" aria-label="Notifications">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                  </svg>
-                  {notificationCount > 0 ? <span className="header-icon-badge">{notificationLabel}</span> : null}
-                </button>
-              ) : null}
             </div>
           </div>
         ) : null}

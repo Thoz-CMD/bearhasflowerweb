@@ -29,7 +29,9 @@ export default function ContactPage() {
           {/* Contact Info */}
           <div className="contact-info-card">
             <div className="contact-item">
-              <div className="contact-icon-box">📍</div>
+              <div className="contact-icon-box">
+                <img src="/images/logo/contact/pin.png" alt="Our Studio" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              </div>
               <div className="contact-text">
                 <h3>Our Studio</h3>
                 <p>หอนกนกฮูกโครงการ 8 ตึก A เลขที่ 99/9 หมู่ 12 ต.กำแพงแสน อ.กำแพงแสน<br />จ.นครปฐม 73140</p>
@@ -37,7 +39,9 @@ export default function ContactPage() {
             </div>
 
             <div className="contact-item">
-              <div className="contact-icon-box">📞</div>
+              <div className="contact-icon-box">
+                <img src="/images/logo/contact/telephone-symbol-button.png" alt="Phone" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              </div>
               <div className="contact-text">
                 <h3>Phone</h3>
                 <p>06-2272-0348<br />06-5614-4703<br />(จันทร์ - อาทิตย์: 09:00 - 20:00)</p>
@@ -45,7 +49,9 @@ export default function ContactPage() {
             </div>
 
             <div className="contact-item">
-              <div className="contact-icon-box">✉️</div>
+              <div className="contact-icon-box">
+                <img src="/images/logo/contact/apple.png" alt="Email & Line" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              </div>
               <div className="contact-text">
                 <h3>Email & Line</h3>
                 <p>bearhasflower@gmail.com<br />Line: @145dmmit</p>
@@ -53,7 +59,9 @@ export default function ContactPage() {
             </div>
 
             <div className="contact-item">
-              <div className="contact-icon-box">💬</div>
+              <div className="contact-icon-box">
+                <img src="/images/logo/contact/application.png" alt="Open Chat" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              </div>
               <div className="contact-text">
                 <h3>Open Chat</h3>
                 <p>
