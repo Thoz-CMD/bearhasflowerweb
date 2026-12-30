@@ -195,7 +195,6 @@ function GlitterRoseContent() {
   const { presetProduct, isLoading, error } = usePresetProduct();
   const { isClosed: isStoreClosedNow, toast: storeClosedToast } = useStoreHours();
   const presetLoadedRef = useRef(false);
-  const [isHydrated, setIsHydrated] = useState(false);
 
   const [state, setState] = useState<GlitterState>(initialState);
   const [isHydrated, setIsHydrated] = useState(false);
