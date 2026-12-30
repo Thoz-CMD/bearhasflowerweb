@@ -377,6 +377,15 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
       }
       if (!productState.currentPage) productState.currentPage = 1;
 
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlFilter = (urlParams.get('filter') || urlParams.get('sort') || '').toLowerCase();
+      const isReadyLink = urlFilter === 'ready' || urlParams.get('ready') === 'true' || urlParams.get('ready') === '1';
+      if (isReadyLink) {
+        productState.filters.sort = 'ready';
+        productState.filters.type = 'all';
+        productState.currentPage = 1;
+      }
+
       const SHIPPING_FILTER_KEYS = ['ready', ...DELIVERY_FILTER_KEYS];
 
       const normalizeShippingFilters = () => {
@@ -1101,7 +1110,17 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
               return false;
             });
 
-            return matchType && matchPrice && matchShipping && matchColorTone;
+            const isReadyToShip = Boolean(product.readyToShip);
+            const stockQuantity = Number(product.stockQuantity || 0);
+            const hasReadyStock = isReadyToShip && stockQuantity > 0;
+            const isSoldOut = hasReadyStock
+              ? false
+              : Boolean(product.soldOut) || (isReadyToShip && stockQuantity <= 0) || (!isReadyToShip && product.badge === 'หมดชั่วคราว');
+            const matchReadyFilter = productState.filters.sort !== 'ready'
+              || hasReadyStock
+              || (!isSoldOut && String(product.badge || '').includes('พร้อมส่ง'));
+
+            return matchType && matchPrice && matchShipping && matchColorTone && matchReadyFilter;
           })
           .sort((a: any, b: any) => {
             const recA = a.isRecommended ? 1 : 0;
@@ -1310,6 +1329,11 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
         }
 
         applyProductFilters(false);
+        if (isReadyLink) {
+          setTimeout(() => {
+            scrollToProductsSection();
+          }, 150);
+        }
       }
 
 
