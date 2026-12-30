@@ -5,6 +5,7 @@ import { db, auth } from '@/lib/firebase';
 import { doc, setDoc, deleteDoc, collection, query, where, onSnapshot, updateDoc } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
+import { toCompactLikedItems, toCompactCartItems } from '@/lib/userActivity';
 
 export default function PresenceTracker() {
   useEffect(() => {
@@ -23,6 +24,8 @@ export default function PresenceTracker() {
       if (!currentUser?.uid) return;
       try {
         const userRef = doc(db, 'users', currentUser.uid);
+        const rawWishlist = JSON.parse(localStorage.getItem('bear_flower_wishlist') || '[]');
+        const rawCart = JSON.parse(localStorage.getItem('bear_flower_cart') || '[]');
         await setDoc(
           userRef,
           {
@@ -30,6 +33,8 @@ export default function PresenceTracker() {
             email: currentUser.email || null,
             displayName: currentUser.displayName || currentUser.phoneNumber || null,
             provider: currentUser.providerData?.[0]?.providerId || null,
+            likedItems: toCompactLikedItems(rawWishlist),
+            cartItems: toCompactCartItems(rawCart),
             lastLoginAt: new Date().toISOString(),
           },
           { merge: true }
@@ -91,7 +96,10 @@ export default function PresenceTracker() {
         await setDoc(presenceRef, {
           sessionId: sessionId,
           uid: currentUser ? currentUser.uid : null,
-          displayName: currentUser ? (currentUser.displayName || currentUser.phoneNumber || 'User') : 'Guest',
+          email: currentUser ? (currentUser.email || null) : null,
+          displayName: currentUser
+            ? (currentUser.displayName || currentUser.phoneNumber || (currentUser.email ? currentUser.email.split('@')[0] : 'User'))
+            : 'Guest',
           lastSeen: new Date().toISOString(),
           isRegistered: currentUser ? true : false,
         }, { merge: true });

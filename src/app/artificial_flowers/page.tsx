@@ -9,6 +9,7 @@ import { getMinDateTimeFromBadge, buildDeliveryHelperText, getDeliveryAdvanceWar
 import StoreClosedNotice from '@/components/StoreClosedNotice';
 import { useStoreHours } from '@/hooks/useStoreHours';
 import { STORE_CLOSED_TOAST } from '@/lib/storeHours';
+import { syncUserCartItems } from '@/lib/userActivity';
 
 const DatePicker = dynamic(() => import('@/components/DateTimePicker').then((mod) => mod.DatePicker), { ssr: false });
 const TimePicker = dynamic(() => import('@/components/DateTimePicker').then((mod) => mod.TimePicker), { ssr: false });
@@ -87,29 +88,47 @@ function ArtificialFlowersContent() {
   // Load saved state after hydration to prevent mismatch
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    setIsHydrated(true);
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const s = JSON.parse(saved);
+      const urlParams = new URLSearchParams(window.location.search);
+      const isEditMode = urlParams.get('edit') === 'true';
+      const editingId = window.localStorage.getItem('editing_cart_id');
+      let source: any = null;
+
+      if (isEditMode && editingId) {
+        const cartRaw = window.localStorage.getItem(CART_KEY);
+        if (cartRaw) {
+          const cart = JSON.parse(cartRaw);
+          const item = Array.isArray(cart) ? cart.find((i: any) => i.id === editingId) : null;
+          if (item?.config) source = item.config;
+        }
+      }
+
+      if (!source) {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) source = JSON.parse(saved);
+      }
+
+      if (source) {
         setState({
-          customerName: s.customerName || '',
-          customerLineId: s.customerLineId || s.customerPhone || '',
-          deliveryMethod: s.deliveryMethod === 'pickup' ? 'pickup' : 'delivery',
-          customerAddress: s.customerAddress || '',
-          deliveryDate: s.deliveryDate || '',
-          deliveryTime: s.deliveryTime || '',
-          additionalNote: s.additionalNote || '',
-          productCoverImage: s.productCoverImage || '',
-          selectedCard: s.selectedCard || null,
-          selectedMessageCardVariant: s.selectedMessageCardVariant || null,
-          selectedStick: s.selectedStick || false,
-          selectedDiamondFlower: s.selectedDiamondFlower || false,
-          selectedDiamondLetter: s.selectedDiamondLetter || false,
+          customerName: source.customerName || '',
+          customerLineId: source.customerLineId || source.customerPhone || '',
+          deliveryMethod: source.deliveryMethod === 'pickup' ? 'pickup' : 'delivery',
+          customerAddress: source.customerAddress === 'รับเองที่ นก8A' ? '' : (source.customerAddress || ''),
+          deliveryDate: source.deliveryDate || '',
+          deliveryTime: source.deliveryTime || '',
+          additionalNote: source.additionalNote || '',
+          productCoverImage: source.productCoverImage || '',
+          selectedCard: source.selectedCard || null,
+          selectedMessageCardVariant: source.selectedMessageCardVariant || null,
+          selectedStick: source.selectedStick || false,
+          selectedDiamondFlower: source.selectedDiamondFlower || false,
+          selectedDiamondLetter: source.selectedDiamondLetter || false,
         });
       }
     } catch (err) {
       console.error('Failed to parse saved state', err);
+    } finally {
+      setIsHydrated(true);
     }
   }, []);
 
@@ -132,13 +151,13 @@ function ArtificialFlowersContent() {
 
   // Save state to localStorage whenever it changes
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !isHydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
       console.error('Failed to save state', e);
     }
-  }, [state]);
+  }, [state, isHydrated]);
 
   // Show toast messages for preset loading states
   useEffect(() => {
@@ -341,6 +360,7 @@ function ArtificialFlowersContent() {
     if (editingId) {
       localStorage.removeItem('editing_cart_id');
     }
+    syncUserCartItems();
     sessionStorage.setItem('order_success_toast', '1');
     router.push('/cart');
   }, [presetProduct, state, basePrice, isPresetReadyToShip, showToast, router, isStoreClosedNow]);

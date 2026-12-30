@@ -3096,17 +3096,22 @@ body::before {
 }
 
 .store-closed-notice {
-  margin: 0 auto 24px;
-  padding: 12px 20px;
-  font-size: clamp(0.68rem, 1.05vw, 0.82rem);
-  line-height: 1.4;
-  color: #d32f2f;
+  margin: 14px auto 12px;
+  padding: 10px 24px;
+  font-size: clamp(0.78rem, 1.1vw, 0.92rem);
+  font-weight: 600;
+  line-height: 1.45;
+  color: #ffffff;
+  background: #e53935;
+  border: none;
+  border-radius: 12px;
+  box-shadow: 0 4px 14px rgba(229, 57, 53, 0.25);
   letter-spacing: 0;
   text-transform: none;
   white-space: nowrap;
   text-align: center;
-  width: 100%;
-  max-width: 100%;
+  width: fit-content;
+  max-width: calc(100% - 32px);
   box-sizing: border-box;
   overflow-x: auto;
   scrollbar-width: none;

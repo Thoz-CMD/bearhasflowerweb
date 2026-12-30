@@ -9,6 +9,7 @@ import { getMinDateTimeFromBadge, buildDeliveryHelperText, getDeliveryAdvanceWar
 import StoreClosedNotice from '@/components/StoreClosedNotice';
 import { useStoreHours } from '@/hooks/useStoreHours';
 import { STORE_CLOSED_TOAST } from '@/lib/storeHours';
+import { syncUserCartItems } from '@/lib/userActivity';
 
 const DatePicker = dynamic(() => import('@/components/DateTimePicker').then((mod) => mod.DatePicker), { ssr: false });
 const TimePicker = dynamic(() => import('@/components/DateTimePicker').then((mod) => mod.TimePicker), { ssr: false });
@@ -194,6 +195,7 @@ function GlitterRoseContent() {
   const { presetProduct, isLoading, error } = usePresetProduct();
   const { isClosed: isStoreClosedNow, toast: storeClosedToast } = useStoreHours();
   const presetLoadedRef = useRef(false);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   const [state, setState] = useState<GlitterState>(initialState);
   const [isHydrated, setIsHydrated] = useState(false);
@@ -226,15 +228,37 @@ function GlitterRoseContent() {
     if (!isEditMode) {
       window.localStorage.removeItem('editing_cart_id');
       window.localStorage.removeItem(STORAGE_KEY);
+      setIsHydrated(true);
       return;
     }
     try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        setState({ ...initialState, ...JSON.parse(saved) });
+      let source: any = null;
+      const editingId = window.localStorage.getItem('editing_cart_id');
+      if (editingId) {
+        const cartRaw = window.localStorage.getItem(CART_KEY);
+        if (cartRaw) {
+          const cart = JSON.parse(cartRaw);
+          const item = Array.isArray(cart) ? cart.find((i: any) => i.id === editingId) : null;
+          if (item?.config) source = item.config;
+        }
+      }
+      if (!source) {
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) source = JSON.parse(saved);
+      }
+      if (source) {
+        setState({
+          ...initialState,
+          ...source,
+          customerLineId: source.customerLineId || source.customerPhone || '',
+          deliveryMethod: source.deliveryMethod === 'pickup' ? 'pickup' : 'delivery',
+          customerAddress: source.customerAddress === 'รับเองที่ นก8A' ? '' : (source.customerAddress || ''),
+        });
       }
     } catch (err) {
       console.error('Failed to parse saved state', err);
+    } finally {
+      setIsHydrated(true);
     }
   }, []);
 
@@ -279,7 +303,7 @@ function GlitterRoseContent() {
 
   // Sync state to localStorage (and auto-update cart if editing)
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || !isHydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 
@@ -651,6 +675,7 @@ function GlitterRoseContent() {
     }
 
     window.localStorage.removeItem(STORAGE_KEY);
+    syncUserCartItems();
     setShowReceipt(false);
     sessionStorage.setItem('order_success_toast', '1');
     router.push('/cart');

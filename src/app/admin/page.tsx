@@ -193,6 +193,79 @@ function AdminPageContent() {
   const [recipientSearch, setRecipientSearch] = useState('');
   const [registeredUsersCount, setRegisteredUsersCount] = useState(0);
   const [previousMonthRegisteredUsersCount, setPreviousMonthRegisteredUsersCount] = useState(0);
+  const [showUsersModal, setShowUsersModal] = useState(false);
+  const [managedUsers, setManagedUsers] = useState<Array<{
+    uid: string;
+    displayName: string;
+    email: string;
+    phoneNumber: string;
+    isAdmin: boolean;
+    createdAt: string | null;
+    likedItems: Array<{ id: string; name: string; price: number }>;
+    cartItems: Array<{ id: string; name: string; price: number; qty: number }>;
+  }>>([]);
+  const [expandedUserUid, setExpandedUserUid] = useState<string | null>(null);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState('');
+  const [deletingUserUid, setDeletingUserUid] = useState<string | null>(null);
+
+  const openUsersModal = async () => {
+    setShowUsersModal(true);
+    setUsersLoading(true);
+    setUsersError('');
+    try {
+      const currentUser = user || auth.currentUser;
+      const token = currentUser ? await currentUser.getIdToken() : '';
+      const res = await fetch('/api/admin/users', {
+        method: 'GET',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'โหลดรายชื่อผู้ใช้ไม่สำเร็จ');
+      }
+      const list = Array.isArray(data.users) ? data.users : [];
+      setManagedUsers(list);
+      if (typeof data.count === 'number') {
+        setRegisteredUsersCount(data.count);
+      }
+    } catch (err: any) {
+      setUsersError(err?.message || 'เกิดข้อผิดพลาดในการโหลดข้อมูลผู้ใช้');
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  const handleDeleteManagedUser = async (target: { uid: string; displayName: string; email: string; phoneNumber: string }) => {
+    const label = target.displayName || target.email || target.phoneNumber || target.uid;
+    const confirmed = window.confirm(`ต้องการลบบัญชี "${label}" ออกจากระบบหรือไม่?\nการลบนี้ไม่สามารถย้อนกลับได้`);
+    if (!confirmed) return;
+
+    setDeletingUserUid(target.uid);
+    try {
+      const currentUser = user || auth.currentUser;
+      const token = currentUser ? await currentUser.getIdToken() : '';
+      const res = await fetch('/api/admin/users', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ uid: target.uid }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error || 'ลบบัญชีไม่สำเร็จ');
+      }
+      setManagedUsers((prev) => prev.filter((u) => u.uid !== target.uid));
+      setRegisteredUsersCount((prev) => Math.max(0, prev - 1));
+    } catch (err: any) {
+      alert(err?.message || 'เกิดข้อผิดพลาดในการลบบัญชี');
+    } finally {
+      setDeletingUserUid(null);
+    }
+  };
 
   let registeredUsersGrowthPct = 0;
   if (previousMonthRegisteredUsersCount > 0) {
@@ -201,6 +274,8 @@ function AdminPageContent() {
     registeredUsersGrowthPct = 0;
   }
   const [activeUsersCount, setActiveUsersCount] = useState(0);
+  const [activeUsersList, setActiveUsersList] = useState<any[]>([]);
+  const [showActiveUsersModal, setShowActiveUsersModal] = useState(false);
   const [expenses, setExpenses] = useState<any[]>([]);
   const [expenseTitle, setExpenseTitle] = useState('');
   const [expenseAmount, setExpenseAmount] = useState('');
@@ -726,8 +801,9 @@ function AdminPageContent() {
       // Filter active users where lastSeen is within the last 90 seconds (1.5 minutes)
       const updateActiveCount = () => {
         const threshold = new Date(Date.now() - 90000).toISOString();
-        const active = fetched.filter(p => p.lastSeen && p.lastSeen >= threshold).length;
-        setActiveUsersCount(active > 0 ? active : 1); // Display at least 1 (the current admin)
+        const activeSessions = fetched.filter(p => p.lastSeen && p.lastSeen >= threshold);
+        setActiveUsersList(activeSessions);
+        setActiveUsersCount(activeSessions.length > 0 ? activeSessions.length : 1); // Display at least 1 (the current admin)
       };
 
       updateActiveCount();
@@ -1711,7 +1787,7 @@ function AdminPageContent() {
       key: 'active-users',
       label: 'ผู้ใช้งานขณะนี้',
       value: `${activeUsersCount} คน`,
-      detail: activeUsersCount > 0 ? 'กำลังใช้งานอยู่ตอนนี้' : 'ยังไม่มีผู้ใช้งานที่ออนไลน์',
+      detail: activeUsersCount > 0 ? 'กดเพื่อดูผู้ที่กำลังใช้งาน' : 'ยังไม่มีผู้ใช้งานที่ออนไลน์',
       accent: '#5a8dff',
       cardClass: 'metric-live',
       progressPct: registeredUsersCount > 0 ? Math.round((activeUsersCount / registeredUsersCount) * 100) : 0,
@@ -1723,7 +1799,7 @@ function AdminPageContent() {
       key: 'registered-users',
       label: 'ผู้สมัครใช้งาน',
       value: `${registeredUsersCount} คน`,
-      detail: 'จำนวนบัญชีที่ลงทะเบียนไว้',
+      detail: 'กดเพื่อจัดการบัญชีลูกค้า',
       accent: '#9b62ff',
       cardClass: 'metric-users',
       progressPct: Math.round(Math.abs(registeredUsersGrowthPct)),
@@ -5536,8 +5612,25 @@ function AdminPageContent() {
           <>
 
             <div className="stats-grid main-stats-grid">
-              {overviewCards.map((card) => (
-                <div key={card.key} className={`stat-card ${card.cardClass}`}>
+              {overviewCards.map((card) => {
+                const isUsersCard = card.key === 'registered-users';
+                const isActiveUsersCard = card.key === 'active-users';
+                const isClickable = isUsersCard || isActiveUsersCard;
+                const handleClick = isUsersCard
+                  ? openUsersModal
+                  : isActiveUsersCard
+                    ? () => setShowActiveUsersModal(true)
+                    : undefined;
+                return (
+                <div
+                  key={card.key}
+                  className={`stat-card ${card.cardClass}`}
+                  onClick={handleClick}
+                  role={isClickable ? 'button' : undefined}
+                  tabIndex={isClickable ? 0 : undefined}
+                  onKeyDown={isClickable && handleClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') handleClick(); } : undefined}
+                  style={isClickable ? { cursor: 'pointer' } : undefined}
+                >
                   <div className="stat-info">
                     <span className="stat-label">
                       {card.label}
@@ -5560,7 +5653,8 @@ function AdminPageContent() {
                     </span>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Tabs Filter */}
@@ -7522,6 +7616,431 @@ function AdminPageContent() {
             >
               ✕
             </button>
+          </div>
+        </div>
+      )}
+      {showActiveUsersModal && (
+        <div
+          onClick={() => setShowActiveUsersModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(40, 20, 28, 0.45)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#fff',
+              borderRadius: '20px',
+              width: '100%',
+              maxWidth: '460px',
+              maxHeight: '75vh',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 24px 60px rgba(80, 50, 57, 0.22)',
+              border: '1px solid rgba(90, 141, 255, 0.22)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '18px 22px',
+                borderBottom: '1px solid rgba(90, 141, 255, 0.14)',
+              }}
+            >
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.15rem', color: '#503239', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' }} />
+                  ผู้ใช้งานขณะนี้
+                </h2>
+                <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: '#9e7f87' }}>
+                  กำลังออนไลน์ {activeUsersCount} คน
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowActiveUsersModal(false)}
+                aria-label="ปิดหน้าต่าง"
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: '#f2f6ff',
+                  color: '#5a8dff',
+                  fontSize: '1rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: '16px 22px', overflowY: 'auto', flex: 1 }}>
+              {(() => {
+                const displaySessions = activeUsersList.length > 0
+                  ? activeUsersList
+                  : (user ? [{
+                      sessionId: 'self',
+                      uid: user.uid,
+                      displayName: user.displayName || user.phoneNumber || (user.email ? user.email.split('@')[0] : 'Admin'),
+                      email: user.email || '',
+                    }] : []);
+
+                if (displaySessions.length === 0) {
+                  return (
+                    <div style={{ textAlign: 'center', padding: '32px 0', color: '#9e7f87' }}>
+                      ยังไม่มีผู้ใช้งานที่ออนไลน์ในขณะนี้
+                    </div>
+                  );
+                }
+
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {displaySessions.map((session: any, idx: number) => {
+                      const isSelf = Boolean(user?.uid && session.uid === user.uid);
+                      const name = session.displayName || session.email || 'ผู้เยี่ยมชม';
+                      return (
+                        <div
+                          key={session.sessionId || `${session.uid || 'guest'}-${idx}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                            padding: '12px 14px',
+                            borderRadius: '14px',
+                            border: '1px solid rgba(90, 141, 255, 0.2)',
+                            background: '#f8faff',
+                          }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div
+                              style={{
+                                fontWeight: 600,
+                                fontSize: '0.95rem',
+                                color: '#3d212a',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {name}
+                              {isSelf ? (
+                                <span style={{ marginLeft: '6px', fontSize: '0.75rem', color: '#5a8dff', fontWeight: 500 }}>
+                                  (คุณ)
+                                </span>
+                              ) : null}
+                            </div>
+                            {session.email ? (
+                              <div
+                                style={{
+                                  fontSize: '0.8rem',
+                                  color: '#8f6b75',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                  marginTop: '2px',
+                                }}
+                              >
+                                {session.email}
+                              </div>
+                            ) : null}
+                          </div>
+                          <span
+                            style={{
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              color: '#16a34a',
+                              background: '#dcfce7',
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              whiteSpace: 'nowrap',
+                              flexShrink: 0,
+                            }}
+                          >
+                            ออนไลน์
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showUsersModal && (
+        <div
+          onClick={() => setShowUsersModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(40, 20, 28, 0.45)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#fff',
+              borderRadius: '20px',
+              width: '100%',
+              maxWidth: '560px',
+              maxHeight: '80vh',
+              display: 'flex',
+              flexDirection: 'column',
+              boxShadow: '0 24px 60px rgba(80, 50, 57, 0.22)',
+              border: '1px solid rgba(219, 138, 158, 0.18)',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '18px 22px',
+                borderBottom: '1px solid rgba(219, 138, 158, 0.16)',
+              }}
+            >
+              <div>
+                <h2 style={{ margin: 0, fontSize: '1.15rem', color: '#503239', fontWeight: 700 }}>
+                  จัดการบัญชีลูกค้า
+                </h2>
+                <p style={{ margin: '2px 0 0', fontSize: '0.82rem', color: '#9e7f87' }}>
+                  ทั้งหมด {managedUsers.length} บัญชี
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowUsersModal(false)}
+                aria-label="ปิดหน้าต่าง"
+                style={{
+                  width: '34px',
+                  height: '34px',
+                  borderRadius: '50%',
+                  border: 'none',
+                  background: '#fdf2f5',
+                  color: '#8f5a6a',
+                  fontSize: '1rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: '16px 22px', overflowY: 'auto', flex: 1 }}>
+              {usersLoading ? (
+                <div style={{ textAlign: 'center', padding: '36px 0', color: '#9e7f87' }}>
+                  กำลังโหลดรายชื่อบัญชี...
+                </div>
+              ) : usersError ? (
+                <div style={{ textAlign: 'center', padding: '24px', color: '#d32f2f', background: '#fff5f5', borderRadius: '12px' }}>
+                  {usersError}
+                </div>
+              ) : managedUsers.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '36px 0', color: '#9e7f87' }}>
+                  ยังไม่มีบัญชีผู้สมัครใช้งาน
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {managedUsers.map((u) => {
+                    const isSelf = Boolean(user?.uid && u.uid === user.uid);
+                    const isDeleting = deletingUserUid === u.uid;
+                    const isExpanded = expandedUserUid === u.uid;
+                    const likedCount = u.likedItems?.length || 0;
+                    const cartCount = u.cartItems?.length || 0;
+                    return (
+                      <div
+                        key={u.uid}
+                        style={{
+                          borderRadius: '14px',
+                          border: '1px solid rgba(219, 138, 158, 0.2)',
+                          background: '#fffafb',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div
+                          onClick={() => setExpandedUserUid(isExpanded ? null : u.uid)}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                            padding: '12px 14px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div
+                              style={{
+                                fontWeight: 600,
+                                fontSize: '0.95rem',
+                                color: '#3d212a',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {u.displayName || 'ไม่ระบุชื่อ'}
+                              {isSelf ? (
+                                <span style={{ marginLeft: '6px', fontSize: '0.75rem', color: '#9b62ff', fontWeight: 500 }}>
+                                  (คุณ)
+                                </span>
+                              ) : null}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: '0.82rem',
+                                color: '#8f6b75',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                marginTop: '2px',
+                              }}
+                            >
+                              {u.email || u.phoneNumber || '-'}
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
+                              <span
+                                style={{
+                                  fontSize: '0.72rem',
+                                  fontWeight: 600,
+                                  color: likedCount > 0 ? '#e05c7a' : '#9e7f87',
+                                  background: likedCount > 0 ? '#ffeef3' : '#f5f0f2',
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                }}
+                              >
+                                ♥ ถูกใจ {likedCount}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '0.72rem',
+                                  fontWeight: 600,
+                                  color: cartCount > 0 ? '#5a8dff' : '#9e7f87',
+                                  background: cartCount > 0 ? '#eef4ff' : '#f5f0f2',
+                                  padding: '2px 8px',
+                                  borderRadius: '999px',
+                                }}
+                              >
+                                🛒 ตะกร้า {cartCount}
+                              </span>
+                              <span style={{ fontSize: '0.7rem', color: '#a08a8e', alignSelf: 'center' }}>
+                                {isExpanded ? 'ซ่อน' : 'ดูรายการ'}
+                              </span>
+                            </div>
+                          </div>
+
+                          {!isSelf && (
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteManagedUser(u);
+                              }}
+                              style={{
+                                border: '1px solid rgba(229, 57, 53, 0.35)',
+                                background: isDeleting ? '#fce4e4' : '#fff',
+                                color: '#d32f2f',
+                                borderRadius: '10px',
+                                padding: '7px 14px',
+                                fontSize: '0.82rem',
+                                fontWeight: 600,
+                                cursor: isDeleting ? 'not-allowed' : 'pointer',
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                                fontFamily: 'inherit',
+                              }}
+                            >
+                              {isDeleting ? 'กำลังลบ...' : 'ลบบัญชี'}
+                            </button>
+                          )}
+                        </div>
+
+                        {isExpanded && (
+                          <div
+                            style={{
+                              padding: '10px 14px 12px',
+                              borderTop: '1px dashed rgba(219, 138, 158, 0.28)',
+                              background: '#fff',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '10px',
+                              fontSize: '0.82rem',
+                            }}
+                          >
+                            <div>
+                              <div style={{ fontWeight: 600, color: '#e05c7a', marginBottom: '4px' }}>
+                                สินค้าที่กดถูกใจ ({likedCount})
+                              </div>
+                              {likedCount === 0 ? (
+                                <div style={{ color: '#9e7f87' }}>ยังไม่มีรายการที่กดถูกใจ</div>
+                              ) : (
+                                <ul style={{ margin: 0, paddingLeft: '18px', color: '#3d212a' }}>
+                                  {u.likedItems.map((item, idx) => (
+                                    <li key={`${item.id}-${idx}`} style={{ marginBottom: '2px' }}>
+                                      {item.name}
+                                      {item.price ? ` (${Number(item.price).toLocaleString()} บาท)` : ''}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+
+                            <div>
+                              <div style={{ fontWeight: 600, color: '#5a8dff', marginBottom: '4px' }}>
+                                สินค้าในตะกร้า ({cartCount})
+                              </div>
+                              {cartCount === 0 ? (
+                                <div style={{ color: '#9e7f87' }}>ยังไม่มีสินค้าในตะกร้า</div>
+                              ) : (
+                                <ul style={{ margin: 0, paddingLeft: '18px', color: '#3d212a' }}>
+                                  {u.cartItems.map((item, idx) => (
+                                    <li key={`${item.id}-${idx}`} style={{ marginBottom: '2px' }}>
+                                      {item.name} × {item.qty || 1}
+                                      {item.price ? ` (${Number(item.price).toLocaleString()} บาท)` : ''}
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { auth } from '@/lib/firebase';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import { checkIsAdmin } from '@/lib/admin';
+import { syncUserLikedItems } from '@/lib/userActivity';
 import StoreClosedNotice from '@/components/StoreClosedNotice';
 
 function HeroStoreClosedNotice() {
@@ -949,7 +950,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
                 if (countSpan) countSpan.textContent = String(Math.max(0, currentValue - 1));
                 diff = -1;
               } else {
-                currentWishlist.push({ id, name });
+                currentWishlist.push({ id, name, price: priceValue });
                 this.querySelector('path')?.setAttribute('fill', '#e05c7a');
                 this.style.color = '#e05c7a';
                 this.style.borderColor = '#e05c7a';
@@ -959,6 +960,7 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
 
               localStorage.setItem(WISHLIST_KEY, JSON.stringify(currentWishlist));
               updateWishlistBadge();
+              syncUserLikedItems(currentWishlist);
 
               const productIndex = productState.allProducts.findIndex((item: any) => item.id === id);
               if (productIndex >= 0) {

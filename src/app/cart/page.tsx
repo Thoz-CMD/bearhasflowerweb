@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import { useStoreHours } from '@/hooks/useStoreHours';
+import { syncUserCartItems } from '@/lib/userActivity';
 import { STORE_CLOSED_TOAST } from '@/lib/storeHours';
 
 const STORAGE_CART = 'bear_flower_cart';
@@ -364,6 +365,7 @@ export default function CartPage() {
   useEffect(() => {
     if (isLoaded) {
       localStorage.setItem(STORAGE_CART, JSON.stringify(cartItems));
+      syncUserCartItems(cartItems);
     }
   }, [cartItems, isLoaded]);
 
