@@ -159,6 +159,7 @@ interface GlitterState {
   basePrice: number;
   customerName: string;
   customerLineId: string;
+  deliveryMethod: 'delivery' | 'pickup';
   customerAddress: string;
   deliveryDate: string;
   deliveryTime: string;
@@ -180,6 +181,7 @@ const initialState: GlitterState = {
   basePrice: 0,
   customerName: '',
   customerLineId: '',
+  deliveryMethod: 'delivery',
   customerAddress: '',
   deliveryDate: '',
   deliveryTime: '',
@@ -393,6 +395,9 @@ function GlitterRoseContent() {
         total += shapeItem.price;
       }
     }
+    if (state.deliveryMethod === 'delivery') {
+      total += 10;
+    }
     return total;
   }, [state]);
 
@@ -556,7 +561,7 @@ function GlitterRoseContent() {
       }
     } else if (state.current === 4) {
       const minDelivery = getTodayStr();
-      if (!state.customerName.trim() || !state.customerLineId.trim() || !state.customerAddress.trim() || !state.deliveryDate || !state.deliveryTime) {
+      if (!state.customerName.trim() || !state.customerLineId.trim() || (state.deliveryMethod === 'delivery' && !state.customerAddress.trim()) || !state.deliveryDate || !state.deliveryTime) {
         showToast('กรุณากรอกข้อมูลที่จำเป็นให้ครบถ้วน');
         return;
       }
@@ -631,6 +636,8 @@ function GlitterRoseContent() {
       stockQuantity: Number(presetProduct?.stockQuantity || 0),
       config: {
         ...state,
+        shippingFee: state.deliveryMethod === 'delivery' ? 10 : 0,
+        customerAddress: state.deliveryMethod === 'pickup' ? 'รับเองที่ นก8A' : state.customerAddress,
         productCoverImage: presetProduct?.coverImage || ''
       }
     };
@@ -1107,10 +1114,39 @@ function GlitterRoseContent() {
                 </div>
                 
                 <div className="form-group">
-                  <label>ที่อยู่จัดส่ง <span style={{ color: '#e53935' }}>*</span></label>
-                  <textarea id="ipt-address" placeholder="ชื่อหอ.." value={state.customerAddress} onChange={e => updateField('customerAddress', e.target.value)} style={{ fontSize: '16px' }}></textarea>
-                  <div className="form-note">ส่งฟรีบริเวณหน้ามอ</div>
+                  <label>วิธีการรับสินค้า <span style={{ color: '#e53935' }}>*</span></label>
+                  <div className="delivery-method-grid">
+                    <button
+                      type="button"
+                      className={`delivery-method-card ${state.deliveryMethod === 'delivery' ? 'active' : ''}`}
+                      onClick={() => updateField('deliveryMethod', 'delivery')}
+                    >
+                      <span className="delivery-method-title">จัดส่ง</span>
+                      <span className="delivery-method-sub">ค่าส่ง +10 บาท</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`delivery-method-card ${state.deliveryMethod === 'pickup' ? 'active' : ''}`}
+                      onClick={() => updateField('deliveryMethod', 'pickup')}
+                    >
+                      <span className="delivery-method-title">รับเอง</span>
+                      <span className="delivery-method-sub">รับได้ที่ นก8A (ฟรี)</span>
+                    </button>
+                  </div>
                 </div>
+
+                {state.deliveryMethod === 'delivery' ? (
+                  <div className="form-group">
+                    <label>ที่อยู่จัดส่ง <span style={{ color: '#e53935' }}>*</span></label>
+                    <textarea id="ipt-address" placeholder="ชื่อหอ.." value={state.customerAddress} onChange={e => updateField('customerAddress', e.target.value)} style={{ fontSize: '16px' }}></textarea>
+                    <div className="form-note"><span style={{ color: '#e53935' }}>จัดส่งเฉพาะบริเวณรอบม.เกษตรกำแพงแสน</span></div>
+                  </div>
+                ) : (
+                  <div className="pickup-info-box">
+                    <div className="pickup-info-title">สถานที่รับสินค้า</div>
+                    <div className="pickup-info-text">รับได้ที่ <strong>นก8A</strong> (ไม่มีค่าจัดส่ง)</div>
+                  </div>
+                )}
                 
                 <div className="delivery-datetime-row">
                   <div className="form-group">
@@ -1277,7 +1313,8 @@ function GlitterRoseContent() {
 
             <div className="r-info">
               <div style={{ marginBottom: '6px' }}><b>ผู้รับ:</b> {state.customerName}</div>
-              <div style={{ marginBottom: '6px' }}><b>ที่อยู่จัดส่ง:</b> {state.customerAddress}</div>
+              <div style={{ marginBottom: '6px' }}><b>วิธีรับสินค้า:</b> {state.deliveryMethod === 'pickup' ? 'รับเองที่ นก8A (ฟรี)' : 'จัดส่ง (+10 บาท)'}</div>
+              <div style={{ marginBottom: '6px' }}><b>ที่อยู่จัดส่ง:</b> {state.deliveryMethod === 'pickup' ? 'รับเองที่ นก8A' : state.customerAddress}</div>
               <div style={{ marginBottom: '6px' }}><b>จัดส่ง:</b> {state.deliveryDate} เวลา {state.deliveryTime} น.</div>
               {state.additionalNote && <div style={{ marginTop: '10px', borderTop: '1px dashed #ddd', paddingTop: '10px' }}><i>หมายเหตุ: {state.additionalNote}</i></div>}
             </div>

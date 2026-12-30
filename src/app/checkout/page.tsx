@@ -14,8 +14,7 @@ import { STORE_CLOSED_TOAST } from '@/lib/storeHours';
 const STORAGE_CART = 'bear_flower_cart';
 // บัญชี PromptPay ของร้านค้า (สามารถเปลี่ยนเป็นเบอร์โทร หรือ เลขบัตรประชาชนได้)
 const PROMPTPAY_ID = '0656144703'; // TODO: เปลี่ยนเป็นเบอร์พร้อมเพย์ของคุณ
-const SHOP_LINE_URL = 'https://line.me/R/ti/p/@145dmmit';
-type PaymentOption = 'deposit' | 'full' | 'thai_chuay_thai_plus';
+type PaymentOption = 'deposit' | 'full';
 
 // ── Glitter Rose lookup maps ──
 const ROSE_COLORS_MAP: Record<string, string> = {
@@ -190,10 +189,6 @@ export default function CheckoutPage() {
 
   const handlePaymentOptionChange = (option: PaymentOption) => {
     setPaymentOption(option);
-    if (option === 'thai_chuay_thai_plus') {
-      setPayload('');
-      return;
-    }
     const amountToPay = option === 'full' ? total : deposit;
     const qrPayload = generatePayload(PROMPTPAY_ID, { amount: amountToPay });
     setPayload(qrPayload);
@@ -274,13 +269,9 @@ export default function CheckoutPage() {
       setAppliedCoupon(coupon);
       setDiscountSuccess(`ใช้คูปองส่วนลด "${coupon.code}" สำเร็จ (ลด ${discount.toLocaleString()} ฿)`);
 
-      if (paymentOption === 'thai_chuay_thai_plus') {
-        setPayload('');
-      } else {
-        const amountToPay = paymentOption === 'full' ? newTotal : newDeposit;
-        const qrPayload = generatePayload(PROMPTPAY_ID, { amount: amountToPay });
-        setPayload(qrPayload);
-      }
+      const amountToPay = paymentOption === 'full' ? newTotal : newDeposit;
+      const qrPayload = generatePayload(PROMPTPAY_ID, { amount: amountToPay });
+      setPayload(qrPayload);
     } catch (err) {
       console.error("Error verifying discount:", err);
       setDiscountError('เกิดข้อผิดพลาดในการตรวจสอบโค้ดส่วนลด');
@@ -298,13 +289,9 @@ export default function CheckoutPage() {
     setDiscountCodeInput('');
     setDiscountSuccess('');
     setDiscountError('');
-    if (paymentOption === 'thai_chuay_thai_plus') {
-      setPayload('');
-    } else {
-      const amountToPay = paymentOption === 'full' ? originalTotal : newDeposit;
-      const qrPayload = generatePayload(PROMPTPAY_ID, { amount: amountToPay });
-      setPayload(qrPayload);
-    }
+    const amountToPay = paymentOption === 'full' ? originalTotal : newDeposit;
+    const qrPayload = generatePayload(PROMPTPAY_ID, { amount: amountToPay });
+    setPayload(qrPayload);
   };
 
   const handleSlipUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -449,7 +436,7 @@ export default function CheckoutPage() {
         }
 
         const itemDeposit = Math.ceil(itemTotal * 0.5);
-        const isFull = paymentOption === 'full' || paymentOption === 'thai_chuay_thai_plus';
+        const isFull = paymentOption === 'full';
         const itemPayAmount = isFull ? itemTotal : itemDeposit;
 
         const orderData = {
@@ -519,13 +506,10 @@ export default function CheckoutPage() {
     setIsProcessing(false);
   };
 
-  const currentPayAmount = paymentOption === 'full' || paymentOption === 'thai_chuay_thai_plus' ? total : deposit;
-  const isThaiChuayThaiPlus = paymentOption === 'thai_chuay_thai_plus';
-  const paymentTitle = isThaiChuayThaiPlus
-    ? 'ชำระผ่านไทยช่วยไทยพลัส+'
-    : paymentOption === 'full'
-      ? 'ชำระเงินเต็มจำนวน (100%)'
-      : 'ชำระเงินมัดจำ (50%)';
+  const currentPayAmount = paymentOption === 'full' ? total : deposit;
+  const paymentTitle = paymentOption === 'full'
+    ? 'ชำระเงินเต็มจำนวน (100%)'
+    : 'ชำระเงินมัดจำ (50%)';
 
   if (!isClient) return null;
 
@@ -625,7 +609,7 @@ export default function CheckoutPage() {
         }
         .payment-options-grid {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 12px;
         }
         @media (max-width: 780px) {
@@ -1131,11 +1115,7 @@ export default function CheckoutPage() {
         <div className="page-title">
           <h1>{paymentTitle}</h1>
           <p>
-            {isThaiChuayThaiPlus ? (
-              <>กดไอคอน LINE เพื่อทักร้านค้า<br />และขอชำระเงินผ่านไทยช่วยไทยพลัส+</>
-            ) : (
-              <>สแกน QR Code เพื่อชำระเงินผ่านแอปธนาคาร<br />ระบบจะระบุจำนวนเงินให้โดยอัตโนมัติ</>
-            )}
+            สแกน QR Code เพื่อชำระเงินผ่านแอปธนาคาร<br />ระบบจะระบุจำนวนเงินให้โดยอัตโนมัติ
           </p>
           <StoreClosedNotice />
         </div>
@@ -1175,69 +1155,34 @@ export default function CheckoutPage() {
                 </div>
               </div>
             </div>
-
-            <div
-              className={`payment-option-card ${paymentOption === 'thai_chuay_thai_plus' ? 'selected' : ''}`}
-              onClick={() => handlePaymentOptionChange('thai_chuay_thai_plus')}
-            >
-              <div className="payment-option-header">
-                <div className="payment-option-radio">
-                  {paymentOption === 'thai_chuay_thai_plus' && <div className="payment-option-radio-dot" />}
-                </div>
-                <div className="payment-option-label-wrap">
-                  <div className="payment-option-name">ไทยช่วยไทยพลัส+</div>
-                  <div className="payment-option-desc">ทัก LINE ร้านค้าเพื่อขอชำระเงินผ่านไทยช่วยไทยพลัส+</div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
 
         <div className="payment-card">
-          {isThaiChuayThaiPlus ? (
-            <div className="line-payment-panel">
-              <a
-                className="line-payment-button"
-                href={SHOP_LINE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="ทัก LINE ร้านค้าเพื่อขอชำระเงินผ่านไทยช่วยไทยพลัส+"
-              >
-                <img className="line-payment-icon" src="/images/logo/line.png" alt="LINE" />
-              </a>
-            </div>
-          ) : (
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
-                <img
-                  src="/images/prompt-pay-logo-1024x342.jpg"
-                  alt="PromptPay"
-                  style={{ width: '200px', height: 'auto', objectFit: 'contain', borderRadius: '4px' }}
-                />
-              </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
+            <img
+              src="/images/prompt-pay-logo-1024x342.jpg"
+              alt="PromptPay"
+              style={{ width: '200px', height: 'auto', objectFit: 'contain', borderRadius: '4px' }}
+            />
+          </div>
 
-              <div className="qr-container">
-                {payload ? (
-                  <QRCodeSVG value={payload} size={200} level="M" includeMargin={false} />
-                ) : (
-                  <div style={{ width: 200, height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5' }}>กำลังโหลด...</div>
-                )}
-              </div>
-            </>
-          )}
+          <div className="qr-container">
+            {payload ? (
+              <QRCodeSVG value={payload} size={200} level="M" includeMargin={false} />
+            ) : (
+              <div style={{ width: 200, height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5' }}>กำลังโหลด...</div>
+            )}
+          </div>
 
           <div className="amount-display">
-            <div className="amount-label">{isThaiChuayThaiPlus ? 'ยอดสำหรับแจ้งแอดมิน' : paymentOption === 'full' ? 'ยอดชำระเต็มจำนวน' : 'ยอดชำระมัดจำ'}</div>
+            <div className="amount-label">{paymentOption === 'full' ? 'ยอดชำระเต็มจำนวน' : 'ยอดชำระมัดจำ'}</div>
             <div className="amount-value">{currentPayAmount.toLocaleString()} ฿</div>
           </div>
 
           <div className="info-box">
             <h3>เงื่อนไขการชำระเงิน</h3>
-            {isThaiChuayThaiPlus ? (
-              <p>
-                แคปหน้าจอ กดไอคอน LINE เพื่อทักร้านค้าและแจ้งว่าต้องการชำระผ่าน <strong>ไทยช่วยไทยพลัส+</strong> แอดมินจะแจ้งขั้นตอนการชำระเงินและตรวจสอบยอดให้ค่ะ
-              </p>
-            ) : paymentOption === 'full' ? (
+            {paymentOption === 'full' ? (
               <p>
                 ชำระเงินเต็มจำนวน <strong>100% ({total.toLocaleString()} บาท)</strong> เพื่อยืนยันออเดอร์ให้ทางร้านเริ่มจัดเตรียมดอกไม้ของคุณทันที โดยหลังจากดอกไม้จัดเสร็จและพร้อมจัดส่งจะไม่มีค่าใช้จ่ายเพิ่มเติมค่ะ
               </p>
@@ -1343,16 +1288,16 @@ export default function CheckoutPage() {
           <div className="summary-row">
             <span>รูปแบบการชำระเงิน</span>
             <span style={{ fontWeight: 600, color: '#db8a9e' }}>
-              {isThaiChuayThaiPlus ? 'ไทยช่วยไทยพลัส+' : paymentOption === 'full' ? 'ชำระเต็มจำนวน (100%)' : 'ชำระเงินมัดจำ (50%)'}
+              {paymentOption === 'full' ? 'ชำระเต็มจำนวน (100%)' : 'ชำระเงินมัดจำ (50%)'}
             </span>
           </div>
           <div className="summary-row row-highlight">
-            <span>{isThaiChuayThaiPlus ? 'ยอดที่ต้องแจ้งแอดมิน' : paymentOption === 'full' ? 'ยอดชำระตอนนี้ (100%)' : 'ยอดมัดจำที่ชำระ (50%)'}</span>
+            <span>{paymentOption === 'full' ? 'ยอดชำระตอนนี้ (100%)' : 'ยอดมัดจำที่ชำระ (50%)'}</span>
             <span>{currentPayAmount.toLocaleString()} บาท</span>
           </div>
-          <div className="summary-row" style={{ color: paymentOption === 'full' || isThaiChuayThaiPlus ? '#4caf50' : '#a08a8e', fontSize: '0.85rem' }}>
+          <div className="summary-row" style={{ color: paymentOption === 'full' ? '#4caf50' : '#a08a8e', fontSize: '0.85rem' }}>
             <span>ยอดค้างชำระ (จ่ายเมื่อเสร็จ)</span>
-            <span>{paymentOption === 'full' || isThaiChuayThaiPlus ? '0 บาท' : `${(total - deposit).toLocaleString()} บาท`}</span>
+            <span>{paymentOption === 'full' ? '0 บาท' : `${(total - deposit).toLocaleString()} บาท`}</span>
           </div>
         </div>
 
@@ -1421,7 +1366,7 @@ export default function CheckoutPage() {
             <h2 className="modal-title">ขอบคุณสำหรับคำสั่งซื้อ</h2>
             <p className="modal-desc">
               ได้รับออร์เดอร์ของคุณแล้ว!<br />
-              {isThaiChuayThaiPlus ? 'รอแอดมินตรวจสอบการชำระผ่านไทยช่วยไทยพลัส+' : paymentOption === 'full' ? 'รอแอดมินตรวจสอบยอดเงิน' : 'รอแอดมินตรวจสอบยอดมัดจำ'}<br />
+              {paymentOption === 'full' ? 'รอแอดมินตรวจสอบยอดเงิน' : 'รอแอดมินตรวจสอบยอดมัดจำ'}<br />
               เมื่อยืนยันแล้วจะเริ่มจัดช่อดอกไม้ให้ทันที
             </p>
             <button className="modal-btn" onClick={() => router.push('/cart?tab=history')}>

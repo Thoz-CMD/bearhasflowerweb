@@ -15,6 +15,7 @@ const TimePicker = dynamic(() => import('@/components/DateTimePicker').then((mod
 
 const STORAGE_KEY = 'bear_flower_velvet_v1';
 const CART_KEY = 'bear_flower_cart';
+const DELIVERY_FEE = 10;
 
 const MESSAGE_CARD_VARIANTS = [
   { id: 'valentine_1', label: "Happy Valentine's day 1" },
@@ -29,6 +30,7 @@ const MESSAGE_CARD_VARIANTS = [
 interface VelvetState {
   customerName: string;
   customerLineId: string;
+  deliveryMethod: 'delivery' | 'pickup';
   customerAddress: string;
   deliveryDate: string;
   deliveryTime: string;
@@ -42,6 +44,7 @@ interface VelvetState {
 const initialState: VelvetState = {
   customerName: '',
   customerLineId: '',
+  deliveryMethod: 'delivery',
   customerAddress: '',
   deliveryDate: '',
   deliveryTime: '',
@@ -88,6 +91,7 @@ function VelvetWireContent() {
         setState({
           customerName: s.customerName || '',
           customerLineId: s.customerLineId || s.customerPhone || '',
+          deliveryMethod: s.deliveryMethod === 'pickup' ? 'pickup' : 'delivery',
           customerAddress: s.customerAddress || '',
           deliveryDate: s.deliveryDate || '',
           deliveryTime: s.deliveryTime || '',
@@ -114,8 +118,11 @@ function VelvetWireContent() {
     if (state.selectedStick) {
       total += 5;
     }
+    if (state.deliveryMethod === 'delivery') {
+      total += DELIVERY_FEE;
+    }
     return total;
-  }, [basePrice, state.selectedCard, state.selectedStick]);
+  }, [basePrice, state.selectedCard, state.selectedStick, state.deliveryMethod]);
 
   // Save state to localStorage whenever it changes
   useEffect(() => {
@@ -234,7 +241,7 @@ function VelvetWireContent() {
     if (
       !state.customerName.trim() ||
       !state.customerLineId.trim() ||
-      !state.customerAddress.trim() ||
+      (state.deliveryMethod === 'delivery' && !state.customerAddress.trim()) ||
       !state.deliveryDate ||
       !state.deliveryTime
     ) {
@@ -275,7 +282,9 @@ function VelvetWireContent() {
       config: {
         customerName: state.customerName,
         customerLineId: state.customerLineId,
-        customerAddress: state.customerAddress,
+        deliveryMethod: state.deliveryMethod,
+        shippingFee: state.deliveryMethod === 'delivery' ? DELIVERY_FEE : 0,
+        customerAddress: state.deliveryMethod === 'pickup' ? 'รับเองที่ นก8A' : state.customerAddress,
         deliveryDate: state.deliveryDate,
         deliveryTime: state.deliveryTime,
         additionalNote: state.additionalNote,
@@ -494,16 +503,45 @@ function VelvetWireContent() {
             </div>
 
             <div className="form-group">
-              <label>ที่อยู่จัดส่ง <span style={{ color: '#e53935' }}>*</span></label>
-              <textarea
-                id="ipt-address"
-                placeholder="ชื่อหอ.."
-                value={state.customerAddress}
-                onChange={e => updateField('customerAddress', e.target.value)}
-                style={{ fontSize: '16px' }}
-              />
-              <div className="form-note">ส่งฟรีบริเวณหน้ามอ</div>
+              <label>วิธีการรับสินค้า <span style={{ color: '#e53935' }}>*</span></label>
+              <div className="delivery-method-grid">
+                <button
+                  type="button"
+                  className={`delivery-method-card ${state.deliveryMethod === 'delivery' ? 'active' : ''}`}
+                  onClick={() => updateField('deliveryMethod', 'delivery')}
+                >
+                  <span className="delivery-method-title">จัดส่ง</span>
+                  <span className="delivery-method-sub">ค่าส่ง +{DELIVERY_FEE} บาท</span>
+                </button>
+                <button
+                  type="button"
+                  className={`delivery-method-card ${state.deliveryMethod === 'pickup' ? 'active' : ''}`}
+                  onClick={() => updateField('deliveryMethod', 'pickup')}
+                >
+                  <span className="delivery-method-title">รับเอง</span>
+                  <span className="delivery-method-sub">รับได้ที่ นก8A (ฟรี)</span>
+                </button>
+              </div>
             </div>
+
+            {state.deliveryMethod === 'delivery' ? (
+              <div className="form-group">
+                <label>ที่อยู่จัดส่ง <span style={{ color: '#e53935' }}>*</span></label>
+                <textarea
+                  id="ipt-address"
+                  placeholder="ชื่อหอ.."
+                  value={state.customerAddress}
+                  onChange={e => updateField('customerAddress', e.target.value)}
+                  style={{ fontSize: '16px' }}
+                />
+                <div className="form-note"><span style={{ color: '#e53935' }}>จัดส่งเฉพาะบริเวณรอบม.เกษตรกำแพงแสน</span></div>
+              </div>
+            ) : (
+              <div className="pickup-info-box">
+                <div className="pickup-info-title">สถานที่รับสินค้า</div>
+                <div className="pickup-info-text">รับได้ที่ <strong>นก8A</strong> (ไม่มีค่าจัดส่ง)</div>
+              </div>
+            )}
 
             <div className="delivery-datetime-row">
               <div className="form-group">

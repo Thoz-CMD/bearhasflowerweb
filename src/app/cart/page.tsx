@@ -168,6 +168,7 @@ const renderDesktopConfig = (item: any) => {
             <div className="config-group-title">ข้อมูลการจัดส่ง</div>
             <ul className="config-item-list">
               {config.customerName && <li>ผู้รับ: {config.customerName} (LINE: {config.customerLineId || config.customerPhone || 'ไม่ระบุไอดีไลน์'})</li>}
+              {config.deliveryMethod && <li>วิธีรับสินค้า: {config.deliveryMethod === 'pickup' ? 'รับเองที่ นก8A (ฟรี)' : `จัดส่ง (+${config.shippingFee ?? 10} บาท)`}</li>}
               {config.customerAddress && <li>ที่อยู่: {config.customerAddress}</li>}
               {config.deliveryDate && <li>ส่ง: {config.deliveryDate} ({config.deliveryTime || 'ไม่ระบุเวลา'})</li>}
               {config.additionalNote && <li>โน๊ต: "{config.additionalNote}"</li>}
@@ -212,6 +213,7 @@ const renderDesktopConfig = (item: any) => {
           <div className="config-group-title">ข้อมูลการจัดส่ง</div>
           <ul className="config-item-list">
               {config.customerName && <li>ผู้รับ: {config.customerName} (LINE: {config.customerLineId || config.customerPhone || 'ไม่ระบุไอดีไลน์'})</li>}
+            {config.deliveryMethod && <li>วิธีรับสินค้า: {config.deliveryMethod === 'pickup' ? 'รับเองที่ นก8A (ฟรี)' : `จัดส่ง (+${config.shippingFee ?? 10} บาท)`}</li>}
             {config.customerAddress && <li>ที่อยู่: {config.customerAddress}</li>}
             {config.deliveryDate && <li>ส่ง: {config.deliveryDate} ({config.deliveryTime || 'ไม่ระบุเวลา'})</li>}
             {config.additionalNote && <li>โน๊ต: "{config.additionalNote}"</li>}
