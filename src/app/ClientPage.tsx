@@ -1345,6 +1345,16 @@ export default function ClientPage({ initialProductHtml }: { initialProductHtml?
       syncProductFilterUI(productState.allProducts.length);
       loadDynamicProducts();
 
+      const onWishlistSynced = () => {
+        updateWishlistBadge();
+        initializeWishlistHearts();
+      };
+      const onCartSynced = () => {
+        updateCartUI();
+      };
+      window.addEventListener('bearhasflower-wishlist-updated', onWishlistSynced);
+      window.addEventListener('bearhasflower-cart-updated', onCartSynced);
+
       // Listeners for cart/wishlist
       const cartBtn = document.getElementById('nav-cart-btn');
       if (cartBtn) cartBtn.onclick = () => { router.push('/cart'); };

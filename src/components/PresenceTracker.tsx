@@ -2,10 +2,10 @@
 
 import { useEffect } from 'react';
 import { db, auth } from '@/lib/firebase';
-import { doc, setDoc, deleteDoc, collection, query, where, onSnapshot, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, deleteDoc, collection, query, where, onSnapshot } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
-import { toCompactLikedItems, toCompactCartItems } from '@/lib/userActivity';
+import { toCompactLikedItems, toCompactCartItems, mergeItemsById } from '@/lib/userActivity';
 
 export default function PresenceTracker() {
   useEffect(() => {
@@ -24,8 +24,50 @@ export default function PresenceTracker() {
       if (!currentUser?.uid) return;
       try {
         const userRef = doc(db, 'users', currentUser.uid);
-        const rawWishlist = JSON.parse(localStorage.getItem('bear_flower_wishlist') || '[]');
-        const rawCart = JSON.parse(localStorage.getItem('bear_flower_cart') || '[]');
+        let localWishlist: any[] = [];
+        let localCart: any[] = [];
+        try {
+          localWishlist = JSON.parse(localStorage.getItem('bear_flower_wishlist') || '[]');
+        } catch {}
+        try {
+          localCart = JSON.parse(localStorage.getItem('bear_flower_cart') || '[]');
+        } catch {}
+
+        let remoteWishlist: any[] = [];
+        let remoteCart: any[] = [];
+        try {
+          const snap = await getDoc(userRef);
+          if (snap.exists()) {
+            const data = snap.data();
+            if (Array.isArray(data?.likedItems)) remoteWishlist = data.likedItems;
+            if (Array.isArray(data?.cartItems)) remoteCart = data.cartItems;
+          }
+        } catch (readErr) {
+          console.warn('User read error:', readErr);
+        }
+
+        const mergedWishlist = toCompactLikedItems(mergeItemsById(localWishlist, remoteWishlist));
+        const mergedCart = toCompactCartItems(mergeItemsById(localCart, remoteCart));
+
+        // Update localStorage if remote had items missing locally
+        try {
+          const localWishStr = JSON.stringify(localWishlist);
+          const mergedWishStr = JSON.stringify(mergedWishlist);
+          if (localWishStr !== mergedWishStr) {
+            localStorage.setItem('bear_flower_wishlist', mergedWishStr);
+            window.dispatchEvent(new CustomEvent('bearhasflower-wishlist-updated', { detail: mergedWishlist }));
+          }
+        } catch {}
+
+        try {
+          const localCartStr = JSON.stringify(localCart);
+          const mergedCartStr = JSON.stringify(mergedCart);
+          if (mergedCart.length > localCart.length || (remoteCart.length > 0 && localCart.length === 0)) {
+            localStorage.setItem('bear_flower_cart', mergedCartStr);
+            window.dispatchEvent(new CustomEvent('bearhasflower-cart-updated', { detail: mergedCart }));
+          }
+        } catch {}
+
         await setDoc(
           userRef,
           {
@@ -33,8 +75,8 @@ export default function PresenceTracker() {
             email: currentUser.email || null,
             displayName: currentUser.displayName || currentUser.phoneNumber || null,
             provider: currentUser.providerData?.[0]?.providerId || null,
-            likedItems: toCompactLikedItems(rawWishlist),
-            cartItems: toCompactCartItems(rawCart),
+            likedItems: mergedWishlist,
+            cartItems: mergedCart,
             lastLoginAt: new Date().toISOString(),
           },
           { merge: true }

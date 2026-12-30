@@ -365,22 +365,40 @@ export default function CartPage() {
   useEffect(() => {
     if (isLoaded) {
       localStorage.setItem(STORAGE_CART, JSON.stringify(cartItems));
-      syncUserCartItems(cartItems);
     }
   }, [cartItems, isLoaded]);
 
-  const updateQty = (id: string, delta: number) => {
-    setCartItems(prev => prev.map(item => {
-      if (item.id === id) {
-        const newQty = Math.max(1, (item.qty || 1) + delta);
-        return { ...item, qty: newQty };
+  useEffect(() => {
+    const onCartSynced = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (Array.isArray(detail)) {
+        setCartItems(detail);
       }
-      return item;
-    }));
+    };
+    window.addEventListener('bearhasflower-cart-updated', onCartSynced);
+    return () => window.removeEventListener('bearhasflower-cart-updated', onCartSynced);
+  }, []);
+
+  const updateQty = (id: string, delta: number) => {
+    setCartItems(prev => {
+      const next = prev.map(item => {
+        if (item.id === id) {
+          const newQty = Math.max(1, (item.qty || 1) + delta);
+          return { ...item, qty: newQty };
+        }
+        return item;
+      });
+      syncUserCartItems(next);
+      return next;
+    });
   };
 
   const removeItem = (id: string) => {
-    setCartItems(prev => prev.filter(item => item.id !== id));
+    setCartItems(prev => {
+      const next = prev.filter(item => item.id !== id);
+      syncUserCartItems(next);
+      return next;
+    });
   };
 
   const handleEditItem = (item: any) => {
